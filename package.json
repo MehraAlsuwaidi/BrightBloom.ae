@@ -12,7 +12,8 @@
     "demo": "DEMO_MODE=true node --env-file-if-exists=.env server/index.js",
     "build": "node --check server.js",
     "build:upload-client": "esbuild scripts/blob-client-entry.js --bundle --minify --format=esm --platform=browser --target=es2022 --outfile=public/js/vendor/blob-client.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:motion": "esbuild scripts/gsap-entry.js --bundle --minify --format=esm --platform=browser --target=es2022 --outfile=public/js/vendor/gsap.js"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
@@ -20,6 +21,7 @@
     "express": "^5.3.0"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "gsap": "^3.15.1"
   }
 }

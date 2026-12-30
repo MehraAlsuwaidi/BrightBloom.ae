@@ -1,5 +1,6 @@
 import { html, state, user, api, busy, toast, go, aed, needSignIn, media, uploadFile } from '../core.js';
 import { quote, MAX_CHARACTERS } from '../pricing.js';
+import { countTo } from '../motion.js';
 
 const DRAFT = 'bb_draft';
 const loadDraft = () => JSON.parse(sessionStorage.getItem(DRAFT) || '{}');
@@ -96,8 +97,8 @@ export function order(root) {
     form.querySelector('[data-lines]').innerHTML = String(html`${price.lines.map((l) =>
       html`<li><span>${l.label}</span><b>${l.amount ? aed(l.amount) : 'Included'}</b></li>`)}`);
     const total = form.querySelector('[data-total]');
-    if (total.textContent !== aed(price.total)) {
-      total.textContent = aed(price.total);
+    if (Number(total.dataset.value) !== price.total) {
+      countTo(total, price.total, aed);
       total.classList.remove('bump');
       void total.offsetWidth;
       total.classList.add('bump');

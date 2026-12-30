@@ -3,6 +3,7 @@ import { home, work, shop, faq, contactPage } from './pages/home.js';
 import { order, buy } from './pages/order.js';
 import { login, myOrders, notifications, paymentReturn, demoPay, signOut } from './pages/account.js';
 import { admin } from './pages/admin.js';
+import { animatePage } from './motion.js';
 
 const ROUTES = [
   [/^\/$/, home], [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
@@ -103,8 +104,10 @@ async function route() {
     if (!page) view.innerHTML = '<section class="section narrow"><h1>Page not found</h1><a class="btn" href="/">Go to home</a></section>';
     else {
       const result = await page(view, path.match(pattern).slice(1));
-      if (mine === run) cleanup = result;
-      else result?.();
+      if (mine === run) {
+        const still = page === admin ? null : animatePage(view);
+        cleanup = () => { result?.(); still?.(); };
+      } else result?.();
     }
   } catch (error) {
     view.innerHTML = String(html`<section class="section narrow"><h1>This page did not load</h1><p>${error.message}</p><a class="btn" href="/">Go to home</a></section>`);
