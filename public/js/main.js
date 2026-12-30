@@ -1,11 +1,11 @@
 import { html, state, user, api, refreshSite, when, reducedMotion, go } from './core.js';
-import { home, work, shop, faq, contactPage } from './pages/home.js';
+import { home, work, shop, faq, contactPage, privacy } from './pages/home.js';
 import { order, buy } from './pages/order.js';
 import { login, myOrders, notifications, paymentReturn, demoPay } from './pages/account.js';
 import { admin } from './pages/admin.js';
 
 const ROUTES = [
-  [/^\/$/, home], [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
+  [/^\/$/, home], [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage], [/^\/privacy$/, privacy],
   [/^\/order$/, order], [/^\/buy\/(\d+)$/, buy], [/^\/login$/, login], [/^\/orders$/, myOrders],
   [/^\/notifications$/, notifications], [/^\/payment\/return$/, paymentReturn],
   [/^\/demo-pay\/(\w+)$/, demoPay], [/^\/admin(?:\/(\w+))?$/, admin],
@@ -128,7 +128,7 @@ try {
   float.hidden = false;
   document.getElementById('footer').innerHTML = String(html`
     <p>BrightBloom, United Arab Emirates</p>
-    <p><a href="${instagram}" target="_blank" rel="noopener">Instagram</a> <a href="/faq">FAQs</a> <a href="/contact">Contact</a></p>
+    <p><a href="${instagram}" target="_blank" rel="noopener">Instagram</a> <a href="/faq">FAQs</a> <a href="/contact">Contact</a> <a href="/privacy">Privacy policy</a></p>
     ${demo && html`<p class="demo">Demo mode: sign-in and payments are simulated.</p>`}`);
   await route();
   setInterval(() => { if (!document.hidden) pollNotifications(); }, 45_000);

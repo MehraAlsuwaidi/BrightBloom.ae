@@ -179,6 +179,9 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 #footer a { margin-right: 14px; }
 .demo { width: 100%; font-weight: 600; color: var(--wine); }
 
+.policy h2 { margin: 26px 0 8px; }
+.policy ul { padding-left: 20px; }
+
 /* ---------- Forms ---------- */
 fieldset { border: 0; min-width: 0; }
 .card { border-radius: 24px; padding: 22px; margin-bottom: 16px; }
