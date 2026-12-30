@@ -117,6 +117,14 @@ export function login(root) {
   root.querySelector('[data-change]')?.addEventListener('click', () => step(false));
 }
 
+export const signOut = () => busy(null, async () => {
+  await api('/auth/signout', { method: 'POST' });
+  sessionStorage.clear();
+  await refreshSite();
+  toast('You are signed out.');
+  go('/');
+});
+
 // ---------- My orders ----------
 export async function payNow(button, id) {
   await busy(button, async () => {
@@ -162,13 +170,7 @@ export async function myOrders(root) {
       toast('Name saved.');
     });
   });
-  root.querySelector('[data-signout]').addEventListener('click', () => busy(null, async () => {
-    await api('/auth/signout', { method: 'POST' });
-    sessionStorage.clear();
-    await refreshSite();
-    toast('You are signed out.');
-    go('/');
-  }));
+  root.querySelector('[data-signout]').addEventListener('click', signOut);
 }
 
 // ---------- Notifications page ----------

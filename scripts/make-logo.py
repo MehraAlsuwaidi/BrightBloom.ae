@@ -22,9 +22,5 @@ def save(name, color, box, width):
 def f(x0, y0, x1, y1):
     return (int(x0 * W), int(y0 * H), int(x1 * W), int(y1 * H))
 save('wordmark-wine.png', bg, f(0, .455, 1, .73), 520)
-save('rose-wine.png', bg, f(.3, .24, .7, .47), 160)
 save('logo-blush.png', ink, f(0, 0, 1, 1), 720)
-icon = Image.new('RGB', (W, H), bg)
-icon.paste(Image.new('RGB', src.size, ink), (0, 0), alpha)
-icon.crop(f(.27, .16, .73, .62)).resize((180, 180)).save('public/assets/icon.png')
 print(bg)

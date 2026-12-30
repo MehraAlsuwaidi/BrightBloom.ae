@@ -1,7 +1,7 @@
 import { html, state, user, api, refreshSite, when, reducedMotion, go } from './core.js';
 import { home, work, shop, faq, contactPage } from './pages/home.js';
 import { order, buy } from './pages/order.js';
-import { login, myOrders, notifications, paymentReturn, demoPay } from './pages/account.js';
+import { login, myOrders, notifications, paymentReturn, demoPay, signOut } from './pages/account.js';
 import { admin } from './pages/admin.js';
 
 const ROUTES = [
@@ -22,18 +22,20 @@ function drawHeader() {
     html`<a href="${href}" ${location.pathname === href ? html`aria-current="page"` : ''}>${label}</a>`;
   header.innerHTML = String(html`
     <a class="brand" href="/" aria-label="BrightBloom home">
-      <img src="/assets/rose-wine.png" alt="" class="rose"><img src="/assets/wordmark-wine.png" alt="BrightBloom" class="word">
+      <img src="/assets/rose-badge.png" alt="" class="rose"><img src="/assets/wordmark-wine.png" alt="BrightBloom" class="word">
     </a>
     <nav class="links" id="menu" aria-label="Main">
       ${link('/', 'Home')}${link('/work', 'My work')}${link('/shop', 'Ready-made')}${link('/faq', 'FAQs')}${link('/contact', 'Contact')}
       ${me && link('/orders', 'My orders')}${me?.role === 'admin' && link('/admin', 'Admin')}
+      ${me && html`<button class="signout in-menu" data-signout>Sign out</button>`}
     </nav>
     <div class="nav-side">
       ${me ? html`
         <button class="round bell" data-bell aria-label="Notifications" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4l2-2Zm4 4h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span data-count hidden></span>
-        </button>`
+        </button>
+        <button class="signout in-bar" data-signout>Sign out</button>`
     : html`<a class="signin" href="/login">Sign in</a><a class="signin signup" href="/login?new=1">Sign up</a>`}
       <a class="btn small" href="/order">Order now</a>
       <button class="round burger" data-burger aria-label="Menu" aria-controls="menu" aria-expanded="false">☰</button>
@@ -60,6 +62,7 @@ header.addEventListener('click', (event) => {
   const bell = event.target.closest('[data-bell]');
   const burger = event.target.closest('[data-burger]');
   const note = event.target.closest('[data-note]');
+  if (event.target.closest('[data-signout]')) { closeMenus(); signOut(); }
   if (bell) {
     const box = header.querySelector('[data-dropdown]');
     box.hidden = !box.hidden;

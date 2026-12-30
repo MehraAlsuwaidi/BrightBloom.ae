@@ -48,7 +48,7 @@ main:focus { outline: none; }
 /* ---------- Navigation ---------- */
 .nav { position: sticky; top: 10px; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 99px; }
 .brand { display: flex; align-items: center; gap: 8px; flex: none; }
-.brand .rose { height: 36px; }
+.brand .rose { height: 44px; }
 .brand .word { height: 34px; }
 .links { display: flex; gap: 2px; margin: 0 auto; }
 .links a { text-decoration: none; color: var(--ink); font-size: .94rem; padding: 7px 12px; border-radius: 99px; white-space: nowrap; transition: background .25s; }
@@ -57,6 +57,8 @@ main:focus { outline: none; }
 .nav .btn { white-space: nowrap; }
 .signin { text-decoration: none; font-weight: 600; font-size: .94rem; padding: 6px 8px; white-space: nowrap; }
 .nav .burger { display: none; }
+.signout { border: 0; background: none; cursor: pointer; font: 600 .94rem var(--body); color: var(--wine); padding: 6px 8px; white-space: nowrap; }
+.signout.in-menu { display: none; text-align: left; padding: 7px 12px; }
 .bell { position: relative; }
 .bell svg { width: 20px; height: 20px; }
 .bell span { position: absolute; top: -3px; right: -3px; min-width: 19px; padding: 0 5px; border-radius: 99px; background: var(--wine); color: #fff; font: 600 .7rem/19px var(--body); }
@@ -292,10 +294,12 @@ td select { padding: 6px 10px !important; }
 @keyframes zoom { from { opacity: 0; transform: scale(.94); } }
 
 /* ---------- Smaller screens ---------- */
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .nav .burger { display: grid; }
   .links { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 8px); flex-direction: column; padding: 10px; border-radius: 22px; background: rgb(255 248 249 / .98); box-shadow: var(--shadow); }
   .nav.open .links { display: flex; animation: drop .25s var(--ease); }
+  .signout.in-bar { display: none; }
+  .signout.in-menu { display: block; }
 }
 @media (max-width: 900px) {
   .bento { grid-template-columns: 1fr; }
@@ -315,7 +319,7 @@ td select { padding: 6px 10px !important; }
   .signup { display: none; }
   .nav .btn { padding: 8px 12px; }
   .signin { padding: 6px 2px; font-size: .88rem; }
-  .brand .rose { height: 32px; }
+  .brand .rose { height: 36px; }
   .plans, .fields, .checkout { grid-template-columns: 1fr; }
   .status-tabs { grid-template-columns: 1fr 1fr; }
   .checkout .frame { max-width: 220px; margin: auto; }
