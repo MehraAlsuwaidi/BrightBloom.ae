@@ -131,7 +131,7 @@ try {
     <p><a href="${instagram}" target="_blank" rel="noopener">Instagram</a> <a href="/faq">FAQs</a> <a href="/contact">Contact</a></p>
     ${demo && html`<p class="demo">Demo mode: sign-in and payments are simulated.</p>`}`);
   await route();
-  setInterval(pollNotifications, 20_000);
+  setInterval(() => { if (!document.hidden) pollNotifications(); }, 45_000);
 } catch (error) {
   main.textContent = error.message;
 }

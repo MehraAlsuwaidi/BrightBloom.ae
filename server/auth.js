@@ -1,15 +1,9 @@
 import crypto from 'node:crypto';
+import { HttpError } from './http.js';
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 30;
 const COOKIE = 'bb_session';
-
-export class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 const sha = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -34,46 +28,46 @@ export function createAuth(db, config) {
   const cookie = (value, maxAge) =>
     `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${config.production ? '; Secure' : ''}`;
 
-  function currentUser(req) {
+  async function currentUser(req) {
     const token = readCookie(req);
     if (!token) return null;
-    return db.get(`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+    return await db.get(`SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires > ? AND u.blocked = 0`, sha(token), Date.now()) || null;
   }
 
   /** Find or create the account for a verified email or phone, then start a session. */
-  function signIn(res, { email = null, phone = null, name = '' }) {
+  async function signIn(res, { email = null, phone = null, name = '' }) {
     const column = email ? 'email' : 'phone';
     const value = email || phone;
-    let user = db.get(`SELECT * FROM users WHERE ${column} = ?`, value);
-    if (!user) {
-      const id = db.insert('users', { [column]: value, name, created_at: new Date().toISOString() });
-      db.insert('notifications', {
-        user_id: id, title: 'Welcome to BrightBloom', body: 'Your account is ready.',
+    const created = await db.run(`INSERT OR IGNORE INTO users (${column}, name, created_at) VALUES (?, ?, ?)`,
+      value, name, new Date().toISOString());
+    const user = await db.get(`SELECT * FROM users WHERE ${column} = ?`, value);
+    if (created) {
+      await db.insert('notifications', {
+        user_id: user.id, title: 'Welcome to BrightBloom', body: 'Your account is ready.',
         link: '/order', created_at: new Date().toISOString(),
       });
-      user = db.get('SELECT * FROM users WHERE id = ?', id);
     }
     if (user.blocked) throw new HttpError(403, 'This account is blocked. Contact us on WhatsApp.');
     const admins = email ? config.adminEmails : config.adminPhones.map(normalisePhone);
     if (admins.includes(value) && user.role !== 'admin') {
-      db.update('users', user.id, { role: 'admin' });
+      await db.update('users', user.id, { role: 'admin' });
       user.role = 'admin';
     }
     if (!user.name && name) {
-      db.update('users', user.id, { name });
+      await db.update('users', user.id, { name });
       user.name = name;
     }
     const token = crypto.randomBytes(32).toString('hex');
-    db.run('DELETE FROM sessions WHERE expires < ?', Date.now());
-    db.insert('sessions', { token_hash: sha(token), user_id: user.id, expires: Date.now() + SESSION_DAYS * DAY });
+    await db.run('DELETE FROM sessions WHERE expires < ?', Date.now());
+    await db.insert('sessions', { token_hash: sha(token), user_id: user.id, expires: Date.now() + SESSION_DAYS * DAY });
     res.setHeader('Set-Cookie', cookie(token, SESSION_DAYS * 86_400));
     return user;
   }
 
-  function signOut(req, res) {
+  async function signOut(req, res) {
     const token = readCookie(req);
-    if (token) db.run('DELETE FROM sessions WHERE token_hash = ?', sha(token));
+    if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', sha(token));
     res.setHeader('Set-Cookie', cookie('', 0));
   }
 
@@ -123,7 +117,7 @@ export function createAuth(db, config) {
   async function sendCode(phone) {
     if (!config.twilio && !config.demo) throw new HttpError(503, 'Phone sign-in is not set up yet.');
     const now = Date.now();
-    const row = db.get('SELECT * FROM otps WHERE phone = ?', phone);
+    const row = await db.get('SELECT * FROM otps WHERE phone = ?', phone);
     if (row && now - row.sent_at < 30_000) throw new HttpError(429, 'Wait 30 seconds before asking for a new code.');
     const fresh = !row || now - row.window_start > 3_600_000;
     if (!fresh && row.sends >= 5) throw new HttpError(429, 'Too many codes requested. Try again in an hour.');
@@ -135,7 +129,7 @@ export function createAuth(db, config) {
     } else {
       code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
     }
-    db.run(`INSERT INTO otps (phone, code_hash, expires, attempts, sent_at, window_start, sends)
+    await db.run(`INSERT INTO otps (phone, code_hash, expires, attempts, sent_at, window_start, sends)
       VALUES (?, ?, ?, 0, ?, ?, ?) ON CONFLICT(phone) DO UPDATE SET code_hash = excluded.code_hash,
       expires = excluded.expires, attempts = 0, sent_at = excluded.sent_at,
       window_start = excluded.window_start, sends = excluded.sends`,
@@ -145,10 +139,12 @@ export function createAuth(db, config) {
   }
 
   async function checkCode(phone, code) {
-    const row = db.get('SELECT * FROM otps WHERE phone = ?', phone);
+    const row = await db.get('SELECT * FROM otps WHERE phone = ?', phone);
     if (!row || row.expires < Date.now()) throw new HttpError(400, 'That code has expired. Ask for a new one.');
-    if (row.attempts >= 5) throw new HttpError(429, 'Too many wrong tries. Ask for a new code.');
-    db.run('UPDATE otps SET attempts = attempts + 1 WHERE phone = ?', phone);
+    // Counted in one statement, so guesses sent at the same moment cannot slip past the limit.
+    if (!await db.run('UPDATE otps SET attempts = attempts + 1 WHERE phone = ? AND attempts < 5', phone)) {
+      throw new HttpError(429, 'Too many wrong tries. Ask for a new code.');
+    }
     let ok;
     if (config.twilio) {
       const result = await twilio('VerificationCheck', { To: phone, Code: String(code) });
@@ -157,7 +153,7 @@ export function createAuth(db, config) {
       ok = config.demo && row.code_hash === sha(String(code));
     }
     if (!ok) throw new HttpError(400, 'That code is not right. Check the message and try again.');
-    db.run('UPDATE otps SET expires = 0 WHERE phone = ?', phone);
+    await db.run('UPDATE otps SET expires = 0 WHERE phone = ?', phone);
   }
 
   return { currentUser, signIn, signOut, googleIdentity, sendCode, checkCode };

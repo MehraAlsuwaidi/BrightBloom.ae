@@ -1,5 +1,6 @@
-import { HttpError, normalisePhone } from './auth.js';
-import { quote, PLANS, INCLUDED_CHARACTERS } from './pricing.js';
+import { normalisePhone } from './auth.js';
+import { HttpError } from './http.js';
+import { quote, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
 
 export const STATUSES = {
   pending: 'Pending approval',
@@ -17,19 +18,19 @@ const now = () => new Date().toISOString();
 export const orderNumber = (id) => `BB-${1000 + id}`;
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 
-export function createOrders(db, ziina) {
-  function notify(userId, title, body, link = '/orders') {
-    db.insert('notifications', { user_id: userId, title, body, link, created_at: now() });
+export function createOrders(db, ziina, uploads) {
+  async function notify(userId, title, body, link = '/orders') {
+    await db.insert('notifications', { user_id: userId, title, body, link, created_at: now() });
   }
 
-  function notifyAdmins(title, body) {
-    for (const admin of db.all("SELECT id FROM users WHERE role = 'admin' AND blocked = 0")) {
-      notify(admin.id, title, body, '/admin/orders');
+  async function notifyAdmins(title, body) {
+    for (const admin of await db.all("SELECT id FROM users WHERE role = 'admin' AND blocked = 0")) {
+      await notify(admin.id, title, body, '/admin/orders');
     }
   }
 
-  function view(order) {
-    const files = db.all('SELECT id, kind, name FROM order_files WHERE order_id = ?', order.id);
+  async function view(order) {
+    const files = await db.all('SELECT id, kind, name FROM order_files WHERE order_id = ?', order.id);
     const released = order.payment_status === 'paid';
     return {
       ...order,
@@ -41,8 +42,8 @@ export function createOrders(db, ziina) {
     };
   }
 
-  function createCustom(user, body) {
-    const prices = db.settings().prices;
+  async function createCustom(user, body) {
+    const { prices } = await db.settings();
     const selection = {
       plan: body.plan,
       characters: Number(body.characters),
@@ -63,7 +64,9 @@ export function createOrders(db, ziina) {
     if (!brief) throw new HttpError(400, 'Tell us what the video should say and show.');
     const neededBy = /^\d{4}-\d{2}-\d{2}$/.test(body.neededBy || '') ? body.neededBy : '';
 
-    const id = db.insert('orders', {
+    const references = await uploads.claim(user, body.references, 'reference', 6);
+
+    const id = await db.insert('orders', {
       user_id: user.id, kind: 'custom', name, phone,
       details: JSON.stringify({
         title: PLANS[selection.plan], ...selection, includedCharacters: INCLUDED_CHARACTERS,
@@ -71,20 +74,23 @@ export function createOrders(db, ziina) {
       }),
       total: price.total, status: 'pending', created_at: now(), updated_at: now(),
     });
-    if (!user.name) db.update('users', user.id, { name });
-    notify(user.id, `Request ${orderNumber(id)} sent`,
+    for (const file of references) {
+      await db.insert('order_files', { order_id: id, kind: 'reference', file: file.key, name: file.name });
+    }
+    if (!user.name) await db.update('users', user.id, { name });
+    await notify(user.id, `Request ${orderNumber(id)} sent`,
       `We received your ${PLANS[selection.plan]} request for AED ${price.total}. It is waiting for approval.`);
-    notifyAdmins(`New request ${orderNumber(id)}`, `${name} (${phone}), AED ${price.total}.`);
+    await notifyAdmins(`New request ${orderNumber(id)}`, `${name} (${phone}), AED ${price.total}.`);
     return id;
   }
 
-  function createPurchase(user, body) {
-    const product = db.get('SELECT * FROM products WHERE id = ? AND active = 1', Number(body.productId));
+  async function createPurchase(user, body) {
+    const product = await db.get('SELECT * FROM products WHERE id = ? AND active = 1', Number(body.productId));
     if (!product) throw new HttpError(404, 'That design is no longer available.');
     const name = text(body.name, 80);
     if (!name) throw new HttpError(400, 'Enter your name.');
     const phone = normalisePhone(body.phone);
-    const id = db.insert('orders', {
+    const id = await db.insert('orders', {
       user_id: user.id, kind: 'product', product_id: product.id, name, phone,
       details: JSON.stringify({
         title: product.title, media: product.media, brief: text(body.brief, 500),
@@ -92,16 +98,16 @@ export function createOrders(db, ziina) {
       }),
       total: product.price, status: 'approved', created_at: now(), updated_at: now(),
     });
-    if (!user.name) db.update('users', user.id, { name });
-    notify(user.id, `Order ${orderNumber(id)} created`, `Pay AED ${product.price} to get “${product.title}”.`);
-    notifyAdmins(`Ready-made order ${orderNumber(id)}`, `${name} (${phone}) chose “${product.title}”.`);
+    if (!user.name) await db.update('users', user.id, { name });
+    await notify(user.id, `Order ${orderNumber(id)} created`, `Pay AED ${product.price} to get “${product.title}”.`);
+    await notifyAdmins(`Ready-made order ${orderNumber(id)}`, `${name} (${phone}) chose “${product.title}”.`);
     return id;
   }
 
-  function setStatus(order, status, note) {
+  async function setStatus(order, status, note) {
     if (!Object.hasOwn(STATUSES, status)) throw new HttpError(400, 'Unknown status.');
     const adminNote = note === undefined ? order.admin_note : text(note, 1000);
-    db.update('orders', order.id, { status, admin_note: adminNote, updated_at: now() });
+    await db.update('orders', order.id, { status, admin_note: adminNote, updated_at: now() });
     if (status === order.status && adminNote === order.admin_note) return;
     const number = orderNumber(order.id);
     const messages = {
@@ -110,34 +116,36 @@ export function createOrders(db, ziina) {
       on_hold: 'Your request is on hold.',
       completed: order.payment_status === 'paid' ? 'Your design is ready.' : `Your design is ready. Pay AED ${order.total} to download it.`,
     };
-    notify(order.user_id, `${number}: ${STATUSES[status]}`, [messages[status], adminNote].filter(Boolean).join(' '));
+    await notify(order.user_id, `${number}: ${STATUSES[status]}`, [messages[status], adminNote].filter(Boolean).join(' '));
   }
 
-  function markPaid(orderId) {
-    const order = db.get('SELECT * FROM orders WHERE id = ?', orderId);
-    if (!order || order.payment_status === 'paid') return;
+  async function markPaid(orderId) {
+    // Only one caller can win this, even if the webhook and the buyer's return arrive together.
+    const won = await db.run("UPDATE orders SET payment_status = 'paid' WHERE id = ? AND payment_status != 'paid'", orderId);
+    if (!won) return;
+    const order = await db.get('SELECT * FROM orders WHERE id = ?', orderId);
     let status = order.status;
     // A ready-made design with a file attached is delivered as soon as it is paid.
     if (order.kind === 'product') {
-      const product = db.get('SELECT * FROM products WHERE id = ?', order.product_id);
+      const product = await db.get('SELECT * FROM products WHERE id = ?', order.product_id);
       if (product?.delivery_file) {
-        db.insert('order_files', { order_id: order.id, kind: 'delivery', file: product.delivery_file, name: product.delivery_name });
+        await db.insert('order_files', { order_id: order.id, kind: 'delivery', file: product.delivery_file, name: product.delivery_name });
         status = 'completed';
       }
     }
-    db.update('orders', order.id, { payment_status: 'paid', status, updated_at: now() });
+    await db.update('orders', order.id, { status, updated_at: now() });
     const number = orderNumber(order.id);
-    notify(order.user_id, `Payment received for ${number}`,
+    await notify(order.user_id, `Payment received for ${number}`,
       status === 'completed' ? 'Your download is ready in My orders.' : `We received AED ${order.total}. Thank you.`);
-    notifyAdmins(`${number} is paid`, `AED ${order.total} from ${order.name}.`);
+    await notifyAdmins(`${number} is paid`, `AED ${order.total} from ${order.name}.`);
   }
 
   /** Ask Ziina about every payment attempt on an order and record a completed one. */
   async function syncPayment(orderId) {
-    for (const payment of db.all('SELECT * FROM payments WHERE order_id = ?', orderId)) {
+    for (const payment of await db.all('SELECT * FROM payments WHERE order_id = ?', orderId)) {
       const intent = await ziina.get(payment.intent_id);
       if (intent?.status === 'completed' && intent.amount === payment.amount && intent.currency_code === 'AED') {
-        markPaid(orderId);
+        await markPaid(orderId);
         return true;
       }
     }
@@ -155,12 +163,22 @@ export function createOrders(db, ziina) {
       message: `BrightBloom ${orderNumber(order.id)}`,
       returnUrl: `${origin}/payment/return?order=${order.id}`,
     });
-    db.insert('payments', {
+    await db.insert('payments', {
       intent_id: intent.id, order_id: order.id, amount: intent.amount,
       redirect_url: intent.redirect_url, created_at: now(),
     });
     return intent.redirect_url;
   }
 
-  return { view, notify, createCustom, createPurchase, setStatus, markPaid, syncPayment, startPayment };
+  /** Catches payments where the buyer never came back and no webhook arrived. */
+  async function syncRecent(userId = null) {
+    if (ziina.mode !== 'live') return;
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const open = await db.all(`SELECT DISTINCT p.order_id FROM payments p JOIN orders o ON o.id = p.order_id
+      WHERE o.payment_status != 'paid' AND p.created_at > ? AND (? IS NULL OR o.user_id = ?)
+      ORDER BY p.order_id DESC LIMIT 5`, since, userId, userId);
+    await Promise.all(open.map(({ order_id: id }) => syncPayment(id).catch((e) => console.error(e.message))));
+  }
+
+  return { syncRecent, view, notify, createCustom, createPurchase, setStatus, markPaid, syncPayment, startPayment };
 }

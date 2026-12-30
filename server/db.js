@@ -1,12 +1,12 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createClient } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_PRICES } from './pricing.js';
+import { pathToFileURL } from 'node:url';
+import { DEFAULT_PRICES } from '../public/js/pricing.js';
+import { HttpError } from './http.js';
 import { seed } from './seed.js';
 
 const SCHEMA = `
-PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', email TEXT UNIQUE, phone TEXT UNIQUE,
   role TEXT NOT NULL DEFAULT 'customer', blocked INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE TABLE IF NOT EXISTS otps (
   phone TEXT PRIMARY KEY, code_hash TEXT, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
   sent_at INTEGER NOT NULL, window_start INTEGER NOT NULL, sends INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS uploads (
+  key TEXT PRIMARY KEY, user_id INTEGER NOT NULL, purpose TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS slides (
   id INTEGER PRIMARY KEY, word TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '', media TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
@@ -52,39 +56,62 @@ export const DEFAULT_SETTINGS = {
   instagram: 'https://www.instagram.com/brightbloom.ae/',
 };
 
-export function openDb(dataDir) {
-  fs.mkdirSync(path.join(dataDir, 'uploads', 'public'), { recursive: true });
-  fs.mkdirSync(path.join(dataDir, 'uploads', 'private'), { recursive: true });
-  const sqlite = new DatabaseSync(path.join(dataDir, 'brightbloom.db'));
-  sqlite.exec(SCHEMA);
+/** Turso in production; a file on this computer otherwise. Both speak SQLite. */
+export function openDb(config) {
+  let client;
+  let starting;
 
-  const db = {
-    get: (sql, ...args) => sqlite.prepare(sql).get(...args),
-    all: (sql, ...args) => sqlite.prepare(sql).all(...args),
-    run: (sql, ...args) => sqlite.prepare(sql).run(...args),
-    insert(table, row) {
-      const keys = Object.keys(row);
-      const sql = `INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`;
-      return Number(sqlite.prepare(sql).run(...Object.values(row)).lastInsertRowid);
-    },
-    update(table, id, row) {
-      const keys = Object.keys(row);
-      if (!keys.length) return;
-      sqlite.prepare(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(',')} WHERE id = ?`)
-        .run(...Object.values(row), id);
-    },
-    settings() {
-      const out = { ...DEFAULT_SETTINGS };
-      for (const row of db.all('SELECT key, value FROM settings')) out[row.key] = JSON.parse(row.value);
-      return out;
-    },
-    setSetting(key, value) {
-      db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-        key, JSON.stringify(value));
-    },
-    close: () => sqlite.close(),
+  const connect = () => {
+    if (client) return client;
+    if (config.databaseUrl) {
+      client = createClient({ url: config.databaseUrl, authToken: config.databaseToken });
+    } else if (config.vercel) {
+      // Vercel forgets local files, so never fall back to one there.
+      throw new HttpError(503, 'The database is not connected yet. Add Turso under Storage in the Vercel project.');
+    } else {
+      fs.mkdirSync(config.dataDir, { recursive: true });
+      client = createClient({ url: pathToFileURL(path.join(config.dataDir, 'brightbloom.db')).href });
+    }
+    return client;
   };
 
-  seed(db);
+  const execute = (sql, args) => connect().execute({ sql, args });
+  const plain = (result) => result.rows.map((row) => Object.fromEntries(result.columns.map((c, i) => [c, row[i]])));
+
+  const db = {
+    get: async (sql, ...args) => plain(await execute(sql, args))[0],
+    all: async (sql, ...args) => plain(await execute(sql, args)),
+    /** Returns the number of rows changed. */
+    run: async (sql, ...args) => (await execute(sql, args)).rowsAffected,
+    async insert(table, row) {
+      const keys = Object.keys(row);
+      const sql = `INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`;
+      return Number((await execute(sql, Object.values(row))).lastInsertRowid);
+    },
+    async update(table, id, row) {
+      const keys = Object.keys(row);
+      if (!keys.length) return;
+      await execute(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(',')} WHERE id = ?`,
+        [...Object.values(row), id]);
+    },
+    async settings() {
+      const out = { ...DEFAULT_SETTINGS };
+      for (const row of await db.all('SELECT key, value FROM settings')) out[row.key] = JSON.parse(row.value);
+      return out;
+    },
+    async setSetting(key, value) {
+      await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        key, JSON.stringify(value));
+    },
+    /** Creates the tables on first use. A failed attempt is retried on the next request. */
+    ready() {
+      starting ||= (async () => {
+        await connect().executeMultiple(SCHEMA);
+        await seed(connect());
+      })().catch((error) => { starting = null; throw error; });
+      return starting;
+    },
+    close: () => client?.close(),
+  };
   return db;
 }

@@ -5,16 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../server/config.js';
 import { createApp } from '../server/app.js';
-import { quote, DEFAULT_PRICES } from '../server/pricing.js';
+import { quote, DEFAULT_PRICES } from '../public/js/pricing.js';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-test-'));
 let server, base, db;
 
+const testConfig = (dir) => ({
+  dataDir: dir, vercel: false, databaseUrl: '', publicStore: null, privateStore: null,
+  demo: true, production: false, publicUrl: '', ziinaKey: '', twilio: null,
+  googleClientId: '', adminPhones: ['+971500000001'], adminEmails: [],
+});
+
 before(async () => {
-  const app = createApp(loadConfig({
-    dataDir, demo: true, production: false, publicUrl: '', ziinaKey: '', twilio: null,
-    googleClientId: '', adminPhones: ['+971500000001'], adminEmails: [],
-  }));
+  const app = createApp(loadConfig(testConfig(dataDir)));
   db = app.locals.db;
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
@@ -22,20 +25,33 @@ before(async () => {
 });
 after(() => { server.close(); db.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
-function client() {
+function client(at = () => base) {
   let cookie = '';
-  return async (url, { method = 'GET', body, form, headers = {} } = {}) => {
-    const response = await fetch(base + url, {
+  const call = async (url, { method = 'GET', body, raw, headers = {} } = {}) => {
+    const response = await fetch(at() + url, {
       method,
+      redirect: 'manual',
       headers: { 'x-bb': '1', cookie, ...(body && { 'content-type': 'application/json' }), ...headers },
-      body: form || (body && JSON.stringify(body)),
+      body: raw ?? (body && JSON.stringify(body)),
     });
     cookie = response.headers.get('set-cookie')?.split(';')[0] || cookie;
     const text = await response.text();
     let data = text;
     try { data = JSON.parse(text); } catch { /* a file */ }
-    return { status: response.status, data };
+    return { status: response.status, data, location: response.headers.get('location') };
   };
+  call.cookie = () => cookie;
+  return call;
+}
+
+async function upload(call, purpose, type, content, name) {
+  const ticket = await call('/api/uploads', { method: 'POST', body: { purpose, type, name, size: content.length } });
+  assert.equal(ticket.status, 201, ticket.data.error);
+  const sent = await call(`/api/uploads/local?key=${encodeURIComponent(ticket.data.key)}`, {
+    method: 'PUT', raw: content, headers: { 'content-type': type },
+  });
+  assert.equal(sent.status, 200, sent.data.error);
+  return ticket.data.key;
 }
 
 async function phoneUser(phone, name) {
@@ -66,11 +82,11 @@ test('an order goes from request to approval, payment and download', async () =>
   const admin = await phoneUser('0500000001', 'Owner');
   const stranger = await phoneUser('0553334444', 'Stranger');
 
-  const form = new FormData();
-  Object.entries({ plan: 'custom', characters: '3', logo: 'custom', image: 'true', name: 'Test Customer',
-    phone: '0501112222', occasion: 'Birthday', brief: 'A party', total: '1' }).forEach(([k, v]) => form.append(k, v));
-  form.append('references', new Blob(['photo'], { type: 'image/png' }), 'face.png');
-  const made = await customer('/api/orders', { method: 'POST', form });
+  const photo = await upload(customer, 'reference', 'image/png', 'photo', 'face.png');
+  const request = { plan: 'custom', characters: 3, logo: 'custom', image: true, name: 'Test Customer',
+    phone: '0501112222', occasion: 'Birthday', brief: 'A party', total: 1, references: [photo] };
+  assert.equal((await stranger('/api/orders', { method: 'POST', body: request })).status, 404, 'cannot use another person’s photo');
+  const made = await customer('/api/orders', { method: 'POST', body: request });
   assert.equal(made.status, 201);
   const { id, total: price, status, phone, references } = made.data.order;
   assert.deepEqual([price, status, phone], [1150, 'pending', '+971501112222']);
@@ -86,9 +102,8 @@ test('an order goes from request to approval, payment and download', async () =>
   assert.ok(listed.data.orders[0].created_at);
   assert.equal((await admin(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status: 'approved' } })).status, 200);
 
-  const delivery = new FormData();
-  delivery.append('file', new Blob(['finished video'], { type: 'video/mp4' }), 'final.mp4');
-  await admin(`/api/admin/orders/${id}/delivery`, { method: 'POST', form: delivery });
+  const video = await upload(admin, 'delivery', 'video/mp4', 'finished video', 'final.mp4');
+  assert.equal((await admin(`/api/admin/orders/${id}/delivery`, { method: 'POST', body: { key: video } })).status, 200);
   const fileId = (await customer('/api/orders')).data.orders[0].deliveries[0].id;
   assert.equal((await customer(`/api/files/${fileId}`)).status, 402, 'locked until paid');
 
@@ -105,17 +120,14 @@ test('an order goes from request to approval, payment and download', async () =>
 });
 
 test('a paid ready-made design is delivered straight away', async () => {
-  const admin = await phoneUser('+971500000001 ', 'Owner').catch(async () => {
-    db.run('DELETE FROM otps'); return phoneUser('+971500000001', 'Owner');
-  });
-  const form = new FormData();
-  form.append('title', 'Story pack');
-  form.append('price', '50');
-  form.append('media', new Blob(['preview'], { type: 'image/png' }), 'preview.png');
-  form.append('delivery', new Blob(['secret design'], { type: 'application/zip' }), 'pack.zip');
-  assert.equal((await admin('/api/admin/content/products', { method: 'POST', form })).status, 200);
-  const product = db.get("SELECT * FROM products WHERE title = 'Story pack'");
-  assert.equal((await client()(`/media/${product.delivery_file}`)).status, 404, 'paid file is not public');
+  await db.run('DELETE FROM otps');
+  const admin = await phoneUser('+971500000001', 'Owner');
+  const mediaKey = await upload(admin, 'media', 'image/png', 'preview', 'preview.png');
+  const deliveryKey = await upload(admin, 'delivery', 'application/zip', 'secret design', 'pack.zip');
+  const added = await admin('/api/admin/content/products', { method: 'POST', body: { title: 'Story pack', price: 50, mediaKey, deliveryKey } });
+  assert.equal(added.status, 200, added.data.error);
+  const product = await db.get("SELECT * FROM products WHERE title = 'Story pack'");
+  assert.equal((await client()(`/media/${product.delivery_file.split('/').pop()}`)).status, 404, 'paid file is not public');
 
   const buyer = await phoneUser('0567778888', 'Buyer');
   const bought = await buyer('/api/purchases', { method: 'POST', body: { productId: product.id, name: 'Buyer', phone: '0567778888' } });
@@ -134,6 +146,16 @@ test('requests from other sites and wrong codes are refused', async () => {
     assert.equal((await call('/api/auth/otp/verify', { method: 'POST', body: { phone: '0529990000', code: 'nope' } })).status, 400);
   }
   assert.equal((await call('/api/auth/otp/verify', { method: 'POST', body: { phone: '0529990000', code: 'nope' } })).status, 429);
+});
+
+test('only admins upload public or delivery files, and size limits hold', async () => {
+  await db.run('DELETE FROM otps');
+  const customer = await phoneUser('0521230000', 'Someone');
+  const ask = (purpose, type, size) => customer('/api/uploads', { method: 'POST', body: { purpose, type, size, name: 'x' } });
+  assert.equal((await ask('media', 'image/png', 5)).status, 403);
+  assert.equal((await ask('delivery', 'video/mp4', 5)).status, 403);
+  assert.equal((await ask('reference', 'image/svg+xml', 5)).status, 400);
+  assert.equal((await ask('reference', 'image/png', 16 * 1024 * 1024)).status, 413);
 });
 
 test('demo mode refuses to start in production', () => {

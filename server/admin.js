@@ -1,9 +1,7 @@
 import express from 'express';
-import path from 'node:path';
-import fs from 'node:fs';
-import { HttpError, normalisePhone } from './auth.js';
-import { createUploader, removeFiles, DELIVERY_TYPES } from './uploads.js';
-import { DEFAULT_PRICES } from './pricing.js';
+import { normalisePhone } from './auth.js';
+import { HttpError } from './http.js';
+import { DEFAULT_PRICES } from '../public/js/pricing.js';
 
 // What the admin can edit in each content list.
 const CONTENT = {
@@ -13,86 +11,79 @@ const CONTENT = {
   faqs: { text: { question: 200, answer: 2000 }, required: ['question', 'answer'] },
 };
 
-export function adminRoutes({ db, config, orders }) {
+export function adminRoutes({ db, orders, uploads, storage }) {
   const router = express.Router();
   router.use((req, res, next) => {
     if (req.user.role !== 'admin') throw new HttpError(403, 'Admins only.');
     next();
   });
 
-  const publicDir = path.join(config.dataDir, 'uploads', 'public');
-  const privateDir = path.join(config.dataDir, 'uploads', 'private');
-
   // ---------- Orders ----------
-  router.get('/orders', (req, res) => {
-    const rows = db.all(`SELECT o.*, u.email AS account_email, u.phone AS account_phone
+  router.get('/orders', async (req, res) => {
+    await orders.syncRecent();
+    const rows = await db.all(`SELECT o.*, u.email AS account_email, u.phone AS account_phone
       FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC`);
-    res.json({ orders: rows.map(orders.view) });
+    res.json({ orders: await Promise.all(rows.map(orders.view)) });
   });
 
-  const findOrder = (id) => {
-    const order = db.get('SELECT * FROM orders WHERE id = ?', Number(id));
+  const findOrder = async (id) => {
+    const order = await db.get('SELECT * FROM orders WHERE id = ?', Number(id) || 0);
     if (!order) throw new HttpError(404, 'Order not found.');
     return order;
   };
 
-  router.patch('/orders/:id', (req, res) => {
-    orders.setStatus(findOrder(req.params.id), req.body.status, req.body.note);
+  router.patch('/orders/:id', async (req, res) => {
+    await orders.setStatus(await findOrder(req.params.id), req.body.status, req.body.note);
     res.json({ ok: true });
   });
 
-  router.post('/orders/:id/paid', (req, res) => {
-    orders.markPaid(findOrder(req.params.id).id); // for cash or bank transfer
+  router.post('/orders/:id/paid', async (req, res) => {
+    await orders.markPaid((await findOrder(req.params.id)).id); // for cash or bank transfer
     res.json({ ok: true });
   });
 
-  const delivery = createUploader(config.dataDir, 'private', { types: DELIVERY_TYPES, maxMb: 300 });
-  router.post('/orders/:id/delivery', delivery.single('file'), (req, res) => {
-    let order;
-    try {
-      order = findOrder(req.params.id);
-      if (!req.file) throw new HttpError(400, 'Choose a file to deliver.');
-    } catch (error) {
-      removeFiles(req.file);
-      throw error;
-    }
-    db.insert('order_files', { order_id: order.id, kind: 'delivery', file: req.file.filename, name: req.file.originalname.slice(0, 120) });
-    orders.notify(order.user_id, `A file was added to BB-${1000 + order.id}`,
+  router.post('/orders/:id/delivery', async (req, res) => {
+    const order = await findOrder(req.params.id);
+    const [file] = await uploads.claim(req.user, req.body.key, 'delivery');
+    if (!file) throw new HttpError(400, 'Choose a file to deliver.');
+    await db.insert('order_files', { order_id: order.id, kind: 'delivery', file: file.key, name: file.name });
+    await orders.notify(order.user_id, `A file was added to BB-${1000 + order.id}`,
       order.payment_status === 'paid' ? 'Download it from My orders.' : 'Pay for the order to download it.');
     res.json({ ok: true });
   });
 
   // ---------- Accounts ----------
-  router.get('/users', (req, res) => {
+  router.get('/users', async (req, res) => {
     res.json({
-      users: db.all(`SELECT u.id, u.name, u.email, u.phone, u.role, u.blocked, u.created_at,
+      users: await db.all(`SELECT u.id, u.name, u.email, u.phone, u.role, u.blocked, u.created_at,
         (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orders FROM users u ORDER BY u.id DESC`),
     });
   });
 
-  router.patch('/users/:id', (req, res) => {
-    const id = Number(req.params.id);
-    if (!db.get('SELECT 1 FROM users WHERE id = ?', id)) throw new HttpError(404, 'Account not found.');
+  router.patch('/users/:id', async (req, res) => {
+    const id = Number(req.params.id) || 0;
+    if (!await db.get('SELECT 1 FROM users WHERE id = ?', id)) throw new HttpError(404, 'Account not found.');
     if (id === req.user.id) throw new HttpError(400, 'You cannot change your own role or block yourself.');
     const changes = {};
     if (['admin', 'customer'].includes(req.body.role)) changes.role = req.body.role;
     if (typeof req.body.blocked === 'boolean') changes.blocked = req.body.blocked ? 1 : 0;
-    db.update('users', id, changes);
-    if (changes.blocked) db.run('DELETE FROM sessions WHERE user_id = ?', id);
+    await db.update('users', id, changes);
+    if (changes.blocked) await db.run('DELETE FROM sessions WHERE user_id = ?', id);
     res.json({ ok: true });
   });
 
-  router.post('/notify', (req, res) => {
+  router.post('/notify', async (req, res) => {
     const title = String(req.body.title || '').trim().slice(0, 120);
     const body = String(req.body.body || '').trim().slice(0, 500);
     if (!title || !body) throw new HttpError(400, 'Write a title and a message.');
-    const people = db.all('SELECT id FROM users WHERE blocked = 0');
-    for (const { id } of people) orders.notify(id, title, body, '/notifications');
-    res.json({ sent: people.length });
+    // One statement, however many accounts there are.
+    const sent = await db.run(`INSERT INTO notifications (user_id, title, body, link, created_at)
+      SELECT id, ?, ?, '/notifications', ? FROM users WHERE blocked = 0`, title, body, new Date().toISOString());
+    res.json({ sent });
   });
 
   // ---------- Settings ----------
-  router.put('/settings', (req, res) => {
+  router.put('/settings', async (req, res) => {
     const prices = {};
     for (const key of Object.keys(DEFAULT_PRICES)) {
       const value = Number(req.body.prices?.[key]);
@@ -102,23 +93,15 @@ export function adminRoutes({ db, config, orders }) {
     const whatsapp = normalisePhone(req.body.whatsapp).slice(1);
     const instagram = String(req.body.instagram || '').trim();
     if (!/^https:\/\/(www\.)?instagram\.com\//.test(instagram)) throw new HttpError(400, 'Enter your Instagram link.');
-    db.setSetting('prices', prices);
-    db.setSetting('whatsapp', whatsapp);
-    db.setSetting('instagram', instagram);
+    await db.setSetting('prices', prices);
+    await db.setSetting('whatsapp', whatsapp);
+    await db.setSetting('instagram', instagram);
     res.json({ ok: true });
   });
 
   // ---------- Hero slides, portfolio, products, FAQs ----------
-  const upload = createUploader(config.dataDir, 'public', { maxMb: 100 });
-  const productUpload = createUploader(config.dataDir, 'public', { types: DELIVERY_TYPES, maxMb: 300, maxFiles: 2 });
-
-  const dropPublic = (media) => {
-    if (media?.startsWith('/media/')) fs.rm(path.join(publicDir, path.basename(media)), { force: true }, () => {});
-  };
-
-  function readRow(kind, req, existing) {
+  function readRow(kind, body, existing) {
     const spec = CONTENT[kind];
-    const body = req.body || {};
     const row = {};
     for (const [field, max] of Object.entries(spec.text)) {
       if (body[field] !== undefined) row[field] = String(body[field]).trim().slice(0, max);
@@ -140,61 +123,49 @@ export function adminRoutes({ db, config, orders }) {
     if (!Object.hasOwn(CONTENT, kind)) throw new HttpError(404, 'Not found.');
     return CONTENT[kind];
   };
-
-  router.get('/content/:kind', (req, res) => {
-    spec(req.params.kind);
-    res.json({ items: db.all(`SELECT * FROM ${req.params.kind} ORDER BY sort, id`) });
-  });
-
-  const acceptFiles = (req, res, next) => {
-    if (req.params.kind === 'products') {
-      return productUpload.fields([{ name: 'media', maxCount: 1 }, { name: 'delivery', maxCount: 1 }])(req, res, next);
-    }
-    return upload.fields([{ name: 'media', maxCount: 1 }])(req, res, next);
+  const find = async (kind, id) => {
+    const item = await db.get(`SELECT * FROM ${kind} WHERE id = ?`, Number(id) || 0);
+    if (!item) throw new HttpError(404, 'Item not found.');
+    return item;
   };
 
-  function save(req, res) {
+  router.get('/content/:kind', async (req, res) => {
+    spec(req.params.kind);
+    res.json({ items: await db.all(`SELECT * FROM ${req.params.kind} ORDER BY sort, id`) });
+  });
+
+  async function save(req, res) {
     const { kind, id } = req.params;
-    const media = req.files?.media?.[0];
-    const file = req.files?.delivery?.[0];
-    try {
-      const { media: wantsMedia } = spec(kind);
-      const existing = id ? db.get(`SELECT * FROM ${kind} WHERE id = ?`, Number(id)) : null;
-      if (id && !existing) throw new HttpError(404, 'Item not found.');
-      const row = readRow(kind, req, existing);
-      if (media && !/^(image|video)\//.test(media.mimetype)) throw new HttpError(400, 'The preview must be an image or video.');
-      if (wantsMedia && !media && !existing) throw new HttpError(400, 'Choose a 9:16 image or video.');
-      if (media && wantsMedia) row.media = `/media/${media.filename}`;
-      if (file) {
-        // The paid download must not be reachable by address, so move it out of the public folder.
-        fs.renameSync(file.path, path.join(privateDir, file.filename));
-        row.delivery_file = file.filename;
-        row.delivery_name = file.originalname.slice(0, 120);
-      }
-      if (existing) {
-        db.update(kind, existing.id, row);
-        if (row.media) dropPublic(existing.media);
-      } else {
-        db.insert(kind, row);
-      }
-      res.json({ ok: true });
-    } catch (error) {
-      removeFiles([media, file]);
-      throw error;
+    const { media: wantsMedia, price: hasDelivery } = spec(kind);
+    const existing = id ? await find(kind, id) : null;
+    const row = readRow(kind, req.body, existing);
+    if (wantsMedia && !req.body.mediaKey && !existing) throw new HttpError(400, 'Choose a 9:16 image or video.');
+    const [media] = wantsMedia ? await uploads.claim(req.user, req.body.mediaKey, 'media') : [];
+    if (media) row.media = media.url;
+    const [file] = hasDelivery ? await uploads.claim(req.user, req.body.deliveryKey, 'delivery') : [];
+    if (file) {
+      row.delivery_file = file.key;
+      row.delivery_name = file.name;
     }
+    if (existing) {
+      await db.update(kind, existing.id, row);
+      // Past orders still show a product's old picture, so keep its files.
+      if (row.media && kind !== 'products') await storage.removePublic(existing.media);
+    } else {
+      await db.insert(kind, row);
+    }
+    res.json({ ok: true });
   }
 
-  router.post('/content/:kind', acceptFiles, save);
-  router.patch('/content/:kind/:id', acceptFiles, save);
+  router.post('/content/:kind', save);
+  router.patch('/content/:kind/:id', save);
 
-  router.delete('/content/:kind/:id', (req, res) => {
+  router.delete('/content/:kind/:id', async (req, res) => {
     const { kind, id } = req.params;
     spec(kind);
-    const existing = db.get(`SELECT * FROM ${kind} WHERE id = ?`, Number(id));
-    if (!existing) throw new HttpError(404, 'Item not found.');
-    db.run(`DELETE FROM ${kind} WHERE id = ?`, Number(id));
-    // Past orders still show the product's picture, so keep its files.
-    if (kind !== 'products') dropPublic(existing.media);
+    const existing = await find(kind, id);
+    await db.run(`DELETE FROM ${kind} WHERE id = ?`, existing.id);
+    if (kind !== 'products') await storage.removePublic(existing.media);
     res.json({ ok: true });
   });
 

@@ -1,5 +1,5 @@
-import { html, state, user, api, busy, toast, go, aed, needSignIn, media } from '../core.js';
-import { quote, MAX_CHARACTERS } from '/pricing.js';
+import { html, state, user, api, busy, toast, go, aed, needSignIn, media, uploadFile } from '../core.js';
+import { quote, MAX_CHARACTERS } from '../pricing.js';
 
 const DRAFT = 'bb_draft';
 const loadDraft = () => JSON.parse(sessionStorage.getItem(DRAFT) || '{}');
@@ -117,11 +117,14 @@ export function order(root) {
     if (!form.reportValidity()) return;
     const files = form.elements.references.files;
     if (files.length > 6) return toast('Choose up to 6 photos.', true);
-    const body = new FormData();
-    for (const [key, value] of Object.entries(read())) body.append(key, value ?? '');
-    for (const file of files) body.append('references', file);
+    const values = read();
     busy(form.querySelector('.calc .btn'), async () => {
-      const { order: created } = await api('/orders', { method: 'POST', form: body });
+      const references = [];
+      for (const file of files) {
+        toast(`Uploading ${file.name}…`);
+        references.push(await uploadFile(file, 'reference'));
+      }
+      const { order: created } = await api('/orders', { method: 'POST', body: { ...values, references } });
       sessionStorage.removeItem(DRAFT);
       toast(`Request ${created.number} sent. We will notify you when it is approved.`);
       go('/orders');

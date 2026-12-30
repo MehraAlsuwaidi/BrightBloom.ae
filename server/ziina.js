@@ -1,6 +1,6 @@
 // Ziina payment intents: https://docs.ziina.com/api-reference/payment-intent
 import crypto from 'node:crypto';
-import { HttpError } from './auth.js';
+import { HttpError } from './http.js';
 
 const BASE = 'https://api-v2.ziina.com/api';
 

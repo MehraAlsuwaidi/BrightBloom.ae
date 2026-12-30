@@ -4,7 +4,7 @@ Website and order system for custom 9:16 videos and images.
 
 ## Try it
 
-Needs Node 22.13 or newer.
+Needs Node 22. Locally it needs no accounts: data and files are kept in the `data` folder.
 
 ```bash
 npm install
@@ -18,29 +18,42 @@ Open http://localhost:3000. In demo mode the SMS code is shown on screen, Google
 accepts any email and payments are simulated. Sign in with `050 000 0001` to see the admin view.
 Demo mode lets anyone sign in as anyone, so never use it on a public address.
 
-## Deploy on Render
+## Deploy on Vercel
 
-1. On [render.com](https://render.com), choose **New > Blueprint**, connect this repository and pick the branch.
-2. Render reads `render.yaml` and asks for the values. You can leave the ones you don't have yet blank.
-   - `ADMIN_EMAILS`: your Gmail address.
-   - `ZIINA_TEST_MODE`: `true` until a test payment has worked. Blank means real payments.
-3. Deploy. The site is at the `onrender.com` address Render shows.
-4. In Google Cloud, add that address to your OAuth client's **Authorised JavaScript origins**.
+The repository already tells Vercel how to build (`vercel.json`), so leave the build settings alone.
+Vercel's free Hobby plan is for non-commercial use only, so a shop needs the Pro plan.
+
+In your Vercel project:
+
+1. **Storage → Turso Cloud** (database): create one and connect it to the project.
+   It adds `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
+2. **Storage → Blob**: create a **public** store (portfolio and previews) and connect it.
+   It adds `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID`.
+3. **Storage → Blob**: create a second, **private** store (paid downloads and customer photos).
+   When connecting it, set the variable prefix to `PRIVATE_BLOB`, so the names are
+   `PRIVATE_BLOB_READ_WRITE_TOKEN` or `PRIVATE_BLOB_STORE_ID`.
+4. **Settings → Environment Variables**: add `ADMIN_EMAILS`, the Google, Twilio and Ziina values
+   from `.env.example`, and keep `ZIINA_TEST_MODE=true` for now.
+5. **Deployments → Redeploy**, so the new variables are picked up.
 
 Nobody can sign in, including you, until Google or Twilio is filled in.
-For your own domain, add it in Render and set `PUBLIC_URL` to match.
 
-## Go live
+## After the first deploy
 
-1. Copy `.env.example` to `.env` and fill it in.
-2. Outside Render, run `npm start` with `NODE_ENV=production` and `PUBLIC_URL` set, behind HTTPS.
-3. Host it somewhere with a **persistent disk** (a VPS, or a Render or Railway service with a volume).
-   Static-only hosting will not work. Everything is kept in `DATA_DIR`: back it up.
-4. In the admin view, under **Settings**, enter your real WhatsApp number.
-5. Replace the sample slides, portfolio pieces and products with your own.
+1. In Google Cloud, add your site address to the OAuth client's **Authorised JavaScript origins**.
+2. If you use your own domain, set `PUBLIC_URL` to it.
+3. In the admin view, under **Settings**, enter your real WhatsApp number.
+4. Replace the sample slides, portfolio pieces and products with your own.
    Ready-made products need a download file, or you deliver each order by hand.
-6. Optional: register `https://YOUR-SITE/api/ziina/webhook` as a webhook in Ziina.
-7. Place one Ziina test payment and check the order shows as paid. Then set `ZIINA_TEST_MODE=false`.
+5. Optional: register `https://YOUR-SITE/api/ziina/webhook` as a webhook in Ziina.
+6. Upload one video, place one Ziina test payment and check the order shows as paid.
+   Then set `ZIINA_TEST_MODE=false`.
+
+## Other hosting
+
+`render.yaml` deploys to Render with a persistent disk (**New → Blueprint**). On any server with a
+disk, run `npm start` with `NODE_ENV=production` and `PUBLIC_URL` set, behind HTTPS. There the
+database and files are kept in `DATA_DIR`: back it up.
 
 ## How orders work
 

@@ -5,13 +5,33 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
 const list = (value) => (value || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
+/** A Vercel Blob store is reached with its read-write token, or with its store id. */
+function store(token, storeId) {
+  if (token) return { token };
+  if (storeId) return { storeId };
+  return null;
+}
+
+/** The address Vercel gave this deployment, used to bring buyers back after paying. */
+function vercelUrl() {
+  const host = env.VERCEL_ENV === 'production' ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL;
+  return host ? `https://${host}` : '';
+}
+
 export function loadConfig(overrides = {}) {
+  const vercel = Boolean(env.VERCEL);
+  const dataDir = path.resolve(env.DATA_DIR || path.join(root, 'data'));
   const config = {
     root,
+    vercel,
     port: Number(env.PORT) || 3000,
-    dataDir: path.resolve(env.DATA_DIR || path.join(root, 'data')),
-    publicUrl: (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || '').replace(/\/$/, ''),
-    production: env.NODE_ENV === 'production',
+    dataDir,
+    databaseUrl: env.TURSO_DATABASE_URL || '',
+    databaseToken: env.TURSO_AUTH_TOKEN || '',
+    publicStore: store(env.BLOB_READ_WRITE_TOKEN, env.BLOB_STORE_ID),
+    privateStore: store(env.PRIVATE_BLOB_READ_WRITE_TOKEN, env.PRIVATE_BLOB_STORE_ID),
+    publicUrl: (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || vercelUrl()).replace(/\/$/, ''),
+    production: vercel || env.NODE_ENV === 'production',
     demo: env.DEMO_MODE === 'true',
     adminEmails: list(env.ADMIN_EMAILS),
     adminPhones: list(env.ADMIN_PHONES),
@@ -25,10 +45,10 @@ export function loadConfig(overrides = {}) {
   };
   // Demo mode lets anyone sign in as anyone, so it must never run on a live site.
   if (config.demo && config.production) {
-    throw new Error('DEMO_MODE cannot be used when NODE_ENV=production.');
+    throw new Error('DEMO_MODE cannot be used on a live site.');
   }
   if (config.production && !config.publicUrl) {
-    throw new Error('Set PUBLIC_URL to your site address when NODE_ENV=production.');
+    throw new Error('Set PUBLIC_URL to your site address.');
   }
   return config;
 }

@@ -5,15 +5,21 @@
   "description": "BrightBloom: portfolio, shop and order management for 9:16 videos and images",
   "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": "22.x"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
-    "demo": "DEMO_MODE=true node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "demo": "DEMO_MODE=true node --env-file-if-exists=.env server/index.js",
+    "build": "node --check server.js",
+    "build:upload-client": "esbuild scripts/blob-client-entry.js --bundle --minify --format=esm --platform=browser --target=es2022 --outfile=public/js/vendor/blob-client.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "express": "^5.3.0",
-    "multer": "^2.5.0"
+    "@libsql/client": "^0.18.0",
+    "@vercel/blob": "^3.0.1",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

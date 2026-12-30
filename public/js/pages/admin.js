@@ -1,4 +1,4 @@
-import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, refreshSite, isVideo } from '../core.js';
+import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, refreshSite, isVideo, uploadFile } from '../core.js';
 
 const TABS = [
   ['orders', 'Orders'], ['slides', 'Hero slides'], ['works', 'Portfolio'], ['products', 'Products'],
@@ -81,10 +81,9 @@ async function ordersTab(body) {
         });
       });
       card.querySelector('[data-deliver]').addEventListener('change', (event) => busy(null, async () => {
-        const form = new FormData();
-        form.append('file', event.target.files[0]);
         toast('Uploading…');
-        await api(`/admin/orders/${id}/delivery`, { method: 'POST', form });
+        const key = await uploadFile(event.target.files[0], 'delivery');
+        await api(`/admin/orders/${id}/delivery`, { method: 'POST', body: { key } });
         toast('File added to the order.');
         reload();
       }));
@@ -159,16 +158,17 @@ async function contentTab(body, kind) {
     el.addEventListener('submit', (event) => {
       event.preventDefault();
       busy(el.querySelector('button'), async () => {
-        const data = new FormData(el);
-        data.set('active', el.elements.active.checked);
-        for (const name of ['media', 'delivery']) {
-          if (!el.elements[name]?.files.length) data.delete(name);
-        }
+        const data = Object.fromEntries([...new FormData(el)].filter(([, value]) => typeof value === 'string'));
+        data.active = el.elements.active.checked;
+        const download = el.elements.delivery?.files[0];
         const file = el.elements.media?.files[0];
         const problem = file && await checkShape(file);
         if (problem) throw new Error(problem);
         if (file && isVideo(file.name)) toast('Uploading video…');
-        await api(`/admin/content/${kind}${id ? `/${id}` : ''}`, { method: id ? 'PATCH' : 'POST', form: data });
+        else if (file || download) toast('Uploading…');
+        if (file) data.mediaKey = await uploadFile(file, 'media');
+        if (download) data.deliveryKey = await uploadFile(download, 'delivery');
+        await api(`/admin/content/${kind}${id ? `/${id}` : ''}`, { method: id ? 'PATCH' : 'POST', body: data });
         await refreshSite();
         toast('Saved.');
         reload();
