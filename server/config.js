@@ -36,6 +36,9 @@ export function loadConfig(overrides = {}) {
     adminEmails: list(env.ADMIN_EMAILS),
     adminPhones: list(env.ADMIN_PHONES),
     googleClientId: env.GOOGLE_CLIENT_ID || '',
+    // Accepts the code alone or the whole <meta> tag copied from Search Console.
+    siteVerification: (env.GOOGLE_SITE_VERIFICATION || '').match(/(?:content=["'])?([\w-]{20,})/)?.[1] || '',
+    contactEmail: /^[^@\s<>"']+@[^@\s<>"']+$/.test(env.CONTACT_EMAIL || '') ? env.CONTACT_EMAIL : '',
     twilio: env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID
       ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, service: env.TWILIO_VERIFY_SID }
       : null,

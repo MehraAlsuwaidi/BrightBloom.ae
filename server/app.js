@@ -1,7 +1,7 @@
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { openDb } from './db.js';
+import { openDb, DEFAULT_SETTINGS } from './db.js';
 import { createAuth, normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
 import { createZiina } from './ziina.js';
@@ -12,6 +12,7 @@ import { adminRoutes } from './admin.js';
 
 // Read this way, so Vercel knows to ship the file with the server.
 const PAGE = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const PRIVACY = fs.readFileSync(new URL('./privacy.html', import.meta.url), 'utf8');
 
 export function securityPolicy(extraConnect = '') {
   const blobFiles = 'https://*.public.blob.vercel-storage.com';
@@ -250,10 +251,26 @@ export function createApp(config) {
   api.use('/admin', signedIn, adminRoutes({ db, orders, uploads, storage }));
   api.use(() => { throw new HttpError(404, 'Not found.'); });
 
+  // A plain page, so Google's reviewers can read it without running the app.
+  app.get('/privacy', async (req, res) => {
+    // The policy must load even if the database is down.
+    const { whatsapp, instagram } = await db.ready().then(() => db.settings()).catch(() => DEFAULT_SETTINGS);
+    const links = [
+      config.contactEmail && `email <a href="mailto:${config.contactEmail}">${config.contactEmail}</a>`,
+      whatsapp !== DEFAULT_SETTINGS.whatsapp && `<a href="https://wa.me/${encodeURIComponent(whatsapp)}">WhatsApp</a>`,
+      `<a href="${encodeURI(instagram)}">Instagram</a>`,
+    ].filter(Boolean);
+    res.type('html').send(PRIVACY.replace('<!--contact-->', `Reach BrightBloom by ${links.join(' or ')}.`));
+  });
+
+  const home = config.siteVerification
+    ? PAGE.replace('<!--site-verification-->', `<meta name="google-site-verification" content="${config.siteVerification}">`)
+    : PAGE;
+
   // Every other address is a page of the app.
   app.use((req, res) => {
     if (req.method !== 'GET' || path.extname(req.path)) return res.status(404).type('text').send('Not found');
-    res.type('html').send(PAGE);
+    res.type('html').send(home);
   });
 
   app.use((error, req, res, next) => {

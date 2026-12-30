@@ -1,11 +1,11 @@
 import { html, state, user, api, refreshSite, when, reducedMotion, go } from './core.js';
-import { home, work, shop, faq, contactPage, privacy } from './pages/home.js';
+import { home, work, shop, faq, contactPage } from './pages/home.js';
 import { order, buy } from './pages/order.js';
 import { login, myOrders, notifications, paymentReturn, demoPay } from './pages/account.js';
 import { admin } from './pages/admin.js';
 
 const ROUTES = [
-  [/^\/$/, home], [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage], [/^\/privacy$/, privacy],
+  [/^\/$/, home], [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
   [/^\/order$/, order], [/^\/buy\/(\d+)$/, buy], [/^\/login$/, login], [/^\/orders$/, myOrders],
   [/^\/notifications$/, notifications], [/^\/payment\/return$/, paymentReturn],
   [/^\/demo-pay\/(\w+)$/, demoPay], [/^\/admin(?:\/(\w+))?$/, admin],
@@ -111,7 +111,7 @@ async function route() {
 document.addEventListener('click', (event) => {
   const a = event.target.closest('a[href]');
   if (!a || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
-  if (a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+  if (a.target || a.hasAttribute('download') || a.origin !== location.origin || a.pathname === '/privacy') return;
   event.preventDefault();
   closeMenus();
   go(a.pathname + a.search);

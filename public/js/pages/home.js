@@ -241,6 +241,11 @@ export function home(root) {
   root.innerHTML = String(html`
     ${hero()}
     ${bento()}
+    <section class="section narrow">
+      <h2>What BrightBloom does</h2>
+      <p>We make custom vertical (9:16) videos and images with your characters and logo. On this website you can see our work, price an order in AED, send a request, buy ready-made designs and download your finished files.</p>
+      <p>Signing in with Google or your mobile number lets us save your orders, show their status and notify you about them. From Google we receive only your name and email address. <a href="/privacy">Read the privacy policy</a>.</p>
+    </section>
     <section class="section">
       <div class="section-head"><h2>Recent work</h2><a href="/work">View all</a></div>
       ${carousel()}
@@ -282,44 +287,4 @@ export function faq(root) {
 
 export function contactPage(root) {
   root.innerHTML = String(contact());
-}
-
-// Google sign-in asks for this page. Keep it true: update it if the site starts collecting anything else.
-export function privacy(root) {
-  const { whatsapp, instagram } = state.site;
-  root.innerHTML = String(html`
-    <section class="section narrow policy">
-      <h1>Privacy policy</h1>
-      <p>This explains what BrightBloom collects when you use this website, and why. Last updated 30 December 2026.</p>
-
-      <h2 class="h3">What we collect</h2>
-      <ul>
-        <li>When you sign in with Google: your name and email address. We never see your Google password.</li>
-        <li>When you sign in by phone: your mobile number, and your name if you give it.</li>
-        <li>When you order: your name, mobile number, the occasion, date, description and any photos you upload.</li>
-        <li>About your orders: what you chose, the price, the status and whether it is paid.</li>
-      </ul>
-
-      <h2 class="h3">How we use it</h2>
-      <p>To sign you in, make and deliver your design, contact you about your order, take payment and keep a record of sales. We do not sell your information or use it for advertising. We do not publish your photos or your design without asking you.</p>
-
-      <h2 class="h3">Companies that handle it for us</h2>
-      <ul>
-        <li>Vercel hosts the website and stores uploaded files.</li>
-        <li>Turso stores accounts and orders.</li>
-        <li>Google provides sign-in and the fonts on this site.</li>
-        <li>Twilio sends sign-in codes by text message.</li>
-        <li>Ziina processes payments. Your card details go to Ziina and are not stored by us.</li>
-      </ul>
-      <p>Some of these companies keep data outside the United Arab Emirates.</p>
-
-      <h2 class="h3">Cookies</h2>
-      <p>One cookie keeps you signed in for up to 30 days. An unfinished order form is remembered in your browser until you close the tab. We use no advertising or tracking cookies.</p>
-
-      <h2 class="h3">Photos of other people</h2>
-      <p>Only upload photos you have permission to share. For a child, you need the permission of a parent or guardian.</p>
-
-      <h2 class="h3">Your choices</h2>
-      <p>You can ask to see, correct or delete your information and photos. Records we must keep by law, such as payments, may be kept longer. Contact us on <a href="https://wa.me/${whatsapp}" target="_blank" rel="noopener">WhatsApp</a> or <a href="${instagram}" target="_blank" rel="noopener">Instagram</a>.</p>
-    </section>`);
 }
