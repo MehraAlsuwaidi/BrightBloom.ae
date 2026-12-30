@@ -18,6 +18,11 @@ function vercelUrl() {
   return host ? `https://${host}` : '';
 }
 
+export function verificationCode(value = '') {
+  const code = value.match(/content\s*=\s*["']([^"']+)["']/)?.[1] ?? value.trim();
+  return /^[\w-]{20,}$/.test(code) ? code : '';
+}
+
 export function loadConfig(overrides = {}) {
   const vercel = Boolean(env.VERCEL);
   const dataDir = path.resolve(env.DATA_DIR || path.join(root, 'data'));
@@ -37,7 +42,7 @@ export function loadConfig(overrides = {}) {
     adminPhones: list(env.ADMIN_PHONES),
     googleClientId: env.GOOGLE_CLIENT_ID || '',
     // Accepts the code alone or the whole <meta> tag copied from Search Console.
-    siteVerification: (env.GOOGLE_SITE_VERIFICATION || '').match(/(?:content=["'])?([\w-]{20,})/)?.[1] || '',
+    siteVerification: verificationCode(env.GOOGLE_SITE_VERIFICATION),
     contactEmail: /^[^@\s<>"']+@[^@\s<>"']+$/.test(env.CONTACT_EMAIL || '') ? env.CONTACT_EMAIL : '',
     twilio: env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID
       ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, service: env.TWILIO_VERIFY_SID }

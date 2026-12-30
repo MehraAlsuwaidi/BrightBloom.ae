@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig } from '../server/config.js';
+import { loadConfig, verificationCode } from '../server/config.js';
 import { createApp } from '../server/app.js';
 import { quote, DEFAULT_PRICES } from '../public/js/pricing.js';
 
@@ -160,4 +160,11 @@ test('only admins upload public or delivery files, and size limits hold', async 
 
 test('demo mode refuses to start in production', () => {
   assert.throws(() => loadConfig({ demo: true, production: true, publicUrl: 'https://example.com' }));
+});
+
+test('the Google verification value works as a bare code or a whole tag', () => {
+  const code = 'abcDEF1234567890abcDEF_-xyz';
+  assert.equal(verificationCode(code), code);
+  assert.equal(verificationCode(`<meta name="google-site-verification" content="${code}" />`), code);
+  assert.equal(verificationCode('"><script>alert(1)</script>'), '');
 });
