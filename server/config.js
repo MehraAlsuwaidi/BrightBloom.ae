@@ -10,7 +10,7 @@ export function loadConfig(overrides = {}) {
     root,
     port: Number(env.PORT) || 3000,
     dataDir: path.resolve(env.DATA_DIR || path.join(root, 'data')),
-    publicUrl: (env.PUBLIC_URL || '').replace(/\/$/, ''),
+    publicUrl: (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || '').replace(/\/$/, ''),
     production: env.NODE_ENV === 'production',
     demo: env.DEMO_MODE === 'true',
     adminEmails: list(env.ADMIN_EMAILS),

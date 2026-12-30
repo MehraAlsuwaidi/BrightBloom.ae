@@ -1,0 +1,41 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: brightbloom
+    runtime: node
+    region: frankfurt
+    plan: starter        # paid plan: persistent disks are not available on the free one
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/site
+    disk:
+      name: brightbloom-data
+      mountPath: /var/data
+      sizeGB: 5          # database and uploads; can be increased later, not reduced
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      # Render asks for these when you first create the service. They stay out of the code.
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: ADMIN_PHONES
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_VERIFY_SID
+        sync: false
+      - key: ZIINA_API_KEY
+        sync: false
+      - key: ZIINA_TEST_MODE
+        sync: false
+      # Only needed with your own domain, for example https://www.brightbloom.ae
+      - key: PUBLIC_URL
+        sync: false
