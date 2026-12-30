@@ -4,6 +4,7 @@ import { order, buy } from './pages/order.js';
 import { login, myOrders, notifications, paymentReturn, demoPay, signOut } from './pages/account.js';
 import { admin } from './pages/admin.js';
 import { animatePage } from './motion.js';
+import { startSmoothScroll, jumpToTop, glideTo } from './smooth.js';
 
 const ROUTES = [
   [/^\/$/, home], [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
@@ -120,11 +121,23 @@ document.addEventListener('click', (event) => {
   if (a.target || a.hasAttribute('download') || a.origin !== location.origin || a.pathname === '/privacy') return;
   event.preventDefault();
   closeMenus();
-  go(a.pathname + a.search);
-  scrollTo({ top: 0 });
+  const here = a.pathname === location.pathname && a.search === location.search;
+  if (here && a.hash) {
+    // A link to a section of this page.
+    const target = document.getElementById(a.hash.slice(1));
+    glideTo(target);
+    target?.focus({ preventScroll: true });
+  } else if (here) {
+    glideTo(null);
+  } else {
+    go(a.pathname + a.search);
+    jumpToTop();
+  }
 });
 addEventListener('popstate', route);
 addEventListener('bb:route', route);
+
+startSmoothScroll();
 
 try {
   await refreshSite();

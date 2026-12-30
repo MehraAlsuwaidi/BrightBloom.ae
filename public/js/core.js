@@ -1,4 +1,5 @@
 // Shared helpers: safe HTML, API calls, state, navigation.
+import { holdScroll } from './smooth.js';
 class Safe {
   constructor(value) { this.value = value; }
   toString() { return this.value; }
@@ -114,9 +115,10 @@ export function lightbox(src, label) {
   const video = dialog.querySelector('video');
   if (video) { video.controls = true; video.muted = false; video.play().catch(() => {}); }
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
-  dialog.addEventListener('close', () => dialog.remove());
+  dialog.addEventListener('close', () => { holdScroll(false); dialog.remove(); });
   document.body.append(dialog);
   dialog.showModal();
+  holdScroll(true);
 }
 
 export const needSignIn = (next) => go(`/login?next=${encodeURIComponent(next)}`, { replace: true });
