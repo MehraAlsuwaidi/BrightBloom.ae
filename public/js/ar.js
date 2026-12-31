@@ -6,7 +6,7 @@ export const PHRASES = {
   'Sign in': 'تسجيل الدخول', 'Create account': 'إنشاء حساب', 'Sign out': 'تسجيل الخروج', 'Personal account': 'حساب شخصي', 'Admin account': 'حساب المدير',
   Dashboard: 'لوحة التحكم', 'My orders': 'طلباتي', 'My downloads': 'تنزيلاتي', 'Manage account': 'إدارة الحساب',
   'No notifications yet.': 'لا توجد إشعارات بعد.', 'See all notifications': 'عرض كل الإشعارات', 'Sign in to see your notifications.': 'سجّل الدخول لعرض إشعاراتك.',
-  'BrightBloom, United Arab Emirates': 'برايت بلوم، الإمارات العربية المتحدة', Instagram: 'إنستغرام', FAQs: 'الأسئلة الشائعة', Contact: 'اتصل بنا',
+  Instagram: 'إنستغرام', FAQs: 'الأسئلة الشائعة', Contact: 'اتصل بنا',
   'Privacy policy': 'سياسة الخصوصية', 'Ready-made': 'تصاميم جاهزة', 'Demo mode: sign-in and payments are simulated.': 'وضع تجريبي: تسجيل الدخول والدفع للمحاكاة فقط.',
   'Skip to content': 'انتقل إلى المحتوى', 'WhatsApp us': 'راسلنا على واتساب', 'Contact us on WhatsApp': 'راسلنا على واتساب',
   'Page not found': 'الصفحة غير موجودة', 'Go to home': 'العودة للرئيسية', 'This page did not load': 'تعذّر تحميل الصفحة', Close: 'إغلاق',

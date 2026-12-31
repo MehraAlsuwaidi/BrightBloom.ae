@@ -162,13 +162,13 @@ startSmoothScroll();
 
 try {
   await refreshSite();
-  const { whatsapp, instagram, demo } = state.site;
+  const { whatsapp, demo } = state.site;
   const float = document.getElementById('whatsapp');
   float.href = `https://wa.me/${whatsapp}`;
   float.hidden = false;
   document.getElementById('footer').innerHTML = String(html`
-    <p>BrightBloom, United Arab Emirates</p>
-    <p><a href="/services">Services</a> <a href="/work">Portfolio</a> <a href="/shop">Ready-made</a> <a href="${instagram}" target="_blank" rel="noopener">Instagram</a> <a href="/faq">FAQs</a> <a href="/contact">Contact</a> <a href="/privacy">Privacy policy</a></p>
+    <p dir="ltr">BrightBloom.ae</p>
+    <p><a href="/privacy">Privacy policy</a></p>
     ${demo && html`<p class="demo">Demo mode: sign-in and payments are simulated.</p>`}`);
   await route();
   setInterval(() => { if (!document.hidden) pollNotifications(); }, 45_000);
