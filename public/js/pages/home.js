@@ -1,5 +1,6 @@
 import { html, state, media, aed, lightbox, isVideo } from '../core.js';
 import { gallery, startGallery, SPARKLE } from '../gallery.js';
+import { designFilter } from '../design-filter.js';
 import { startFairydust, startPageDust } from '../fairydust.js';
 import { faqLetter, startFaq } from '../letter.js';
 
@@ -21,12 +22,6 @@ function startProducts(root) {
   root.querySelectorAll('[data-preview]').forEach((button) => button.addEventListener('click', () => {
     const p = state.site.products.find((x) => x.id === Number(button.dataset.preview));
     lightbox(p.media, p.title);
-  }));
-  root.querySelectorAll('[data-filter]').forEach((chip) => chip.addEventListener('click', () => {
-    root.querySelectorAll('[data-filter]').forEach((c) => c.setAttribute('aria-pressed', c === chip));
-    root.querySelectorAll('.product').forEach((card) => {
-      card.hidden = chip.dataset.filter !== 'all' && card.dataset.kind !== chip.dataset.filter;
-    });
   }));
 }
 
@@ -184,9 +179,10 @@ export function work(root) {
       </section>
     </div>`);
   startProducts(root);
+  const endFilter = designFilter(root.querySelector('.premade'));
   const endGallery = startGallery(root);
   const endDust = startPageDust(root.querySelector('.designs'), { rich: 1.5 });
-  return () => { endGallery(); endDust(); };
+  return () => { endFilter(); endGallery(); endDust(); };
 }
 
 export function faq(root) {

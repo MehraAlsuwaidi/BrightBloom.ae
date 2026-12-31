@@ -958,4 +958,14 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 .premade { margin-top: clamp(30px, 5vw, 60px); }
 .premade .how-head { display: grid; justify-items: center; text-align: center; margin-bottom: 14px; padding: 0 8px; }
 .premade .chips { justify-content: center; }
-.premade .product[hidden] { display: none; }
+.premade .product.is-out { display: none; }
+.premade .products { position: relative; align-content: start; }
+.premade .chips { position: relative; }
+.premade .chips .chip { position: relative; z-index: 1; transition: color .35s, border-color .35s; }
+.chip-slide { position: absolute; left: 0; top: 0; border-radius: 99px; background: var(--wine); pointer-events: none; }
+.premade .chips.has-slide .chip[aria-pressed=true] { background: transparent; border-color: transparent; color: #fff; }
+/* A small lift under the pointer. `translate` leaves `transform` to the animations. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .premade .product { transition: translate .45s var(--ease), box-shadow .45s var(--ease); }
+  .premade .product:hover { translate: 0 -6px; box-shadow: 0 22px 36px -22px rgb(60 10 28 / .45); }
+}
