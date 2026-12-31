@@ -135,7 +135,7 @@ export function startGallery(root) {
 
   function mark() {
     const now = active();
-    // Never more than one video: the card under the pointer, otherwise the middle one.
+    // Never more than one video: the card under the pointer, otherwise the middle one. Pause stops it too.
     const watched = hovered || cards[now];
     cards.forEach((card, i) => {
       card.classList.toggle('is-active', i === now);
@@ -143,7 +143,7 @@ export function startGallery(root) {
       const video = card.querySelector('video');
       if (!video) return;
       if (visible && video.preload === 'none' && Math.abs(wrap(i - target)) <= side) video.preload = 'metadata';
-      if (card === watched && visible && !preview && !dragging && !reducedMotion()) video.play().catch(() => {});
+      if (card === watched && playing && visible && !preview && !dragging) video.play().catch(() => {});
       else video.pause();
     });
   }
@@ -249,7 +249,7 @@ export function startGallery(root) {
     mark();
   });
   flow.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => goTo(target + Number(b.dataset.step))));
-  playButton.addEventListener('click', () => { playing = !playing; drawPlay(); schedule(); });
+  playButton.addEventListener('click', () => { playing = !playing; drawPlay(); mark(); schedule(); });
   flow.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();

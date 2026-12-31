@@ -226,7 +226,7 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 .offer .shot { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; }
 .offer .shot img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
 .offer-icon { width: 27px; height: 27px; margin: 13px 0 6px; color: var(--wine); transition: transform .45s var(--ease); }
-.offer h3 { font-family: var(--hero); font-weight: 400; font-size: 1.13rem; margin-bottom: 5px; }
+.offer h2 { font-family: var(--hero); font-weight: 400; font-size: 1.13rem; margin-bottom: 5px; }
 .offer p { font-size: .9rem; line-height: 1.55; color: var(--muted); padding: 0 8px; }
 .offer::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s;
   background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / .42), transparent 70%); }

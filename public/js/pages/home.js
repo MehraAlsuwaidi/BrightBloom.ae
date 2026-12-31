@@ -214,7 +214,7 @@ function offerCard({ title, image, icon, text, alt, href }) {
     <span class="shot"><img src="/assets/story/${image}-560.webp" srcset="/assets/story/${image}-560.webp 560w, /assets/story/${image}.webp 1448w"
       sizes="(max-width: 480px) 90vw, (max-width: 999px) 46vw, 290px" width="1448" height="1086" loading="lazy" decoding="async" alt="${alt}"></span>
     ${lineIcon(icon)}
-    <h3>${title}</h3>
+    <h2>${title}</h2>
     <p>${text}</p>`;
   // Only a card with a real page behind it is a link.
   return href ? html`<a class="offer" href="${href}">${inside}</a>` : html`<article class="offer">${inside}</article>`;
