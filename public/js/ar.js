@@ -198,6 +198,12 @@ export const PHRASES = {
   'That colour is already in your palette.': 'هذا اللون موجود في لوحتك.',
   'All colours removed': 'أزيلت كل الألوان',
 
+  // Logo samples
+  'Logo samples': 'نماذج الشعار',
+  'Standard logo sample': 'نموذج الشعار القياسي',
+  'Custom logo sample': 'نموذج الشعار المخصص',
+  'Logo sample': 'نموذج الشعار',
+
   // Sign in
   Account: 'الحساب', 'Create your account': 'أنشئ حسابك', 'Welcome back': 'أهلاً بعودتك', 'Gmail address (demo)': 'بريد Gmail (تجريبي)', 'Continue with Google (demo)': 'المتابعة عبر جوجل (تجريبي)',
   'Google sign-in is not set up yet.': 'تسجيل الدخول عبر جوجل غير مفعّل بعد.', 'or use your phone': 'أو استخدم هاتفك', 'Send code': 'أرسل الرمز', '6-digit code': 'رمز من 6 أرقام',

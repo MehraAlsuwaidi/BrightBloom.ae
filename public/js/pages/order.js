@@ -6,7 +6,7 @@ import { attachBubble } from '../bubble.js';
 import { colourPicker } from '../colour-picker.js';
 import { gsap } from '../vendor/gsap.js';
 import { countTo } from '../motion.js';
-import { glideTo, jumpToTop } from '../smooth.js';
+import { glideTo, jumpToTop, holdScroll } from '../smooth.js';
 import { startPageDust } from '../fairydust.js';
 import { openFiles, files, addFiles, removeFile, retryFile, clearFiles, uploadedKeys, savedFiles, MAX_FILES } from '../reference-files.js';
 
@@ -131,6 +131,18 @@ export function order(root) {
                 <div data-fixed>
                   <ul class="included" data-included></ul>
                 </div>
+                <div class="logo-samples" role="group" aria-label="Logo samples">
+                  ${[['logo-standard', 'Standard logo sample'], ['logo-custom', 'Custom logo sample']].map(([file, label]) => html`
+                    <button type="button" class="logo-sample" data-sample="${file}" aria-haspopup="dialog">
+                      <img src="/assets/order/${file}.webp" alt="" loading="lazy" width="1200" height="${file === 'logo-custom' ? 856 : 900}">
+                      <span>${label}</span>
+                    </button>`)}
+                  <dialog class="sample-view" data-sample-view aria-label="Logo sample">
+                    <button type="button" class="orb mini" data-sample-close autofocus>Close</button>
+                    <img data-sample-image alt="">
+                    <p data-sample-caption></p>
+                  </dialog>
+                </div>
                 <fieldset class="line-row" data-people>
                   <legend>Number of characters</legend>
                   <div class="people-count">
@@ -241,6 +253,18 @@ export function order(root) {
   document.body.classList.add('has-orderbar');
 
   const stepsNav = $('.steps');
+  // A logo sample, large. The page holds still behind it.
+  const viewer = $('[data-sample-view]');
+  viewer.addEventListener('close', () => holdScroll(false));
+  viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target.closest('[data-sample-close]')) viewer.close(); });
+  page.querySelectorAll('[data-sample]').forEach((button) => button.addEventListener('click', () => {
+    const label = button.querySelector('span').textContent;
+    $('[data-sample-image]').src = button.querySelector('img').src;
+    $('[data-sample-image]').alt = label;
+    $('[data-sample-caption]').textContent = label;
+    viewer.showModal();
+    holdScroll(true);
+  }));
   const palette = colourPicker($('[data-colours]'), {
     colours: d.colours,
     onChange: (list) => { d.colours = list; saveDraft({ ...d, step }); },
@@ -602,6 +626,8 @@ export function order(root) {
   return () => {
     stopDust();
     palette.destroy();
+    if (viewer.open) viewer.close();
+    holdScroll(false);
     bar.remove();
     document.body.classList.remove('has-orderbar', 'bar-open');
     openFiles(me?.id ?? null, null, () => saveDraft({ files: savedFiles() }));
