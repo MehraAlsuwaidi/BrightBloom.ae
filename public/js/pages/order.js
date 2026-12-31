@@ -4,9 +4,10 @@ import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dat
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
 import { colourPicker } from '../colour-picker.js';
+import { logoTips } from '../logo-tip.js';
 import { gsap } from '../vendor/gsap.js';
 import { countTo } from '../motion.js';
-import { glideTo, jumpToTop, holdScroll } from '../smooth.js';
+import { glideTo, jumpToTop } from '../smooth.js';
 import { startPageDust } from '../fairydust.js';
 import { openFiles, files, addFiles, removeFile, retryFile, clearFiles, uploadedKeys, savedFiles, MAX_FILES } from '../reference-files.js';
 
@@ -124,24 +125,12 @@ export function order(root) {
                     <legend>Logo</legend>
                     <div class="segments">
                       ${[['none', 'No logo'], ['normal', 'Standard (included)'], ['custom', `Custom + ${aed(prices.customLogo)}`]].map(([value, label]) => html`
-                        <label><input type="radio" name="logo" value="${value}" ${d.logo === value && 'checked'}><span>${label}</span></label>`)}
+                        <label ${value !== 'none' && html`data-logo-tip="${value === 'normal' ? 'standard' : 'custom'}"`}><input type="radio" name="logo" value="${value}" ${d.logo === value && 'checked'}><span>${label}</span></label>`)}
                     </div>
                   </fieldset>
                 </div>
                 <div data-fixed>
                   <ul class="included" data-included></ul>
-                </div>
-                <div class="logo-samples" role="group" aria-label="Logo samples">
-                  ${[['logo-standard', 'Standard logo sample'], ['logo-custom-ribbon', 'Custom logo sample']].map(([file, label]) => html`
-                    <button type="button" class="logo-sample" data-sample="${file}" aria-haspopup="dialog">
-                      <img src="/assets/order/${file}.webp" alt="" loading="lazy" width="1200" height="${file === 'logo-standard' ? 900 : 800}">
-                      <span>${label}</span>
-                    </button>`)}
-                  <dialog class="sample-view" data-sample-view aria-label="Logo sample">
-                    <button type="button" class="orb mini" data-sample-close autofocus>Close</button>
-                    <img data-sample-image alt="">
-                    <p data-sample-caption></p>
-                  </dialog>
                 </div>
                 <fieldset class="line-row" data-people>
                   <legend>Number of characters</legend>
@@ -253,18 +242,7 @@ export function order(root) {
   document.body.classList.add('has-orderbar');
 
   const stepsNav = $('.steps');
-  // A logo sample, large. The page holds still behind it.
-  const viewer = $('[data-sample-view]');
-  viewer.addEventListener('close', () => holdScroll(false));
-  viewer.addEventListener('click', (e) => { if (e.target === viewer || e.target.closest('[data-sample-close]')) viewer.close(); });
-  page.querySelectorAll('[data-sample]').forEach((button) => button.addEventListener('click', () => {
-    const label = button.querySelector('span').textContent;
-    $('[data-sample-image]').src = button.querySelector('img').src;
-    $('[data-sample-image]').alt = label;
-    $('[data-sample-caption]').textContent = label;
-    viewer.showModal();
-    holdScroll(true);
-  }));
+  const endTips = logoTips(page);
   const palette = colourPicker($('[data-colours]'), {
     colours: d.colours,
     onChange: (list) => { d.colours = list; saveDraft({ ...d, step }); },
@@ -338,7 +316,10 @@ export function order(root) {
     $('[data-fixed]').hidden = own;
     $('[data-customise]').hidden = own;
     $('[data-config-title]').textContent = own ? 'Customise your package' : 'Your package includes';
-    $('[data-included]').innerHTML = String(html`${PACKAGES[d.plan].items.map((i) => html`<li>${i}</li>`)}`);
+    $('[data-included]').innerHTML = String(html`${PACKAGES[d.plan].items.map((i) => {
+      const logo = i === 'Standard logo' ? 'standard' : i === 'Custom logo design' && 'custom';
+      return html`<li>${logo ? html`<button type="button" class="tip-word" data-logo-tip="${logo}">${i}</button>` : i}</li>`;
+    })}`);
     $('[data-people]').hidden = !choice.video;
     $('[data-characters]').textContent = d.characters;
     $('[data-count="-1"]').disabled = d.characters <= 1;
@@ -626,8 +607,7 @@ export function order(root) {
   return () => {
     stopDust();
     palette.destroy();
-    if (viewer.open) viewer.close();
-    holdScroll(false);
+    endTips();
     bar.remove();
     document.body.classList.remove('has-orderbar', 'bar-open');
     openFiles(me?.id ?? null, null, () => saveDraft({ files: savedFiles() }));

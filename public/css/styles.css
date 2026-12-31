@@ -946,16 +946,13 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 @media (prefers-reduced-motion: reduce) { .picker, .picker-shade { animation: none !important; } }
 
 /* ---------- Logo samples ---------- */
-.logo-samples { display: grid; grid-template-columns: repeat(2, minmax(0, 210px)); gap: 12px; margin-top: 16px; }
-.logo-sample { display: grid; gap: 6px; padding: 6px 6px 8px; border: 1px solid var(--gold); border-radius: 14px; background: #fffdfa; color: var(--wine); font-size: .84rem; line-height: 1.3; cursor: zoom-in; transition: background .25s; }
-.logo-sample:hover { background: #fbe5e8; }
-.logo-sample:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
-.logo-sample img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 9px; }
-.logo-sample img { background: #fef8f3; }
-.sample-view { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 12px; border: 1px solid rgb(190 150 90 / .65); border-radius: 18px; background: #fff8f2; color: #621c33; text-align: center; }
-.sample-view::backdrop { background: rgb(40 8 20 / .5); }
-.sample-view img { display: block; width: 100%; max-height: calc(100dvh - 150px); object-fit: contain; margin: 10px 0 8px; border-radius: 12px; }
-.sample-view .orb.mini { display: block; margin-inline-start: auto; }
+.tip-word { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: help; text-decoration: underline dotted; text-underline-offset: 4px; }
+.tip-word:focus-visible { outline: 3px solid var(--rose); outline-offset: 3px; border-radius: 4px; }
+.logo-tip { position: fixed; z-index: 70; width: 230px; display: grid; gap: 6px; padding: 8px; text-align: center; font-size: .82rem; color: #621c33; background: #fff8f2; border: 1px solid rgb(190 150 90 / .65); border-radius: 14px; box-shadow: 0 12px 28px -14px rgb(60 10 28 / .5); pointer-events: none; animation: tip-in .16s ease-out; }
+.logo-tip[hidden] { display: none; }
+.logo-tip img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 9px; background: #fef8f3; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .logo-tip { animation: none; } }
 
 /* ---------- The Designs page ---------- */
 .premade { margin-top: clamp(30px, 5vw, 60px); }
