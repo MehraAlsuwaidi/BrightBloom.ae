@@ -4,6 +4,7 @@ import { order, buy } from './pages/order.js';
 import { login, myOrders, notifications, paymentReturn, demoPay, signOut } from './pages/account.js';
 import { admin } from './pages/admin.js';
 import { animatePage } from './motion.js';
+import { attachBubble } from './bubble.js';
 import { startSmoothScroll, jumpToTop, glideTo } from './smooth.js';
 
 const ROUTES = [
@@ -43,6 +44,7 @@ function drawHeader() {
       <button class="round burger" data-burger aria-label="Menu" aria-controls="menu" aria-expanded="false">☰</button>
     </div>
     <div class="dropdown" data-dropdown hidden></div>`);
+  attachBubble(header.querySelector('.links'));
 }
 
 async function pollNotifications() {
