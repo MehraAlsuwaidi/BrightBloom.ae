@@ -2,6 +2,7 @@
 import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reducedMotion } from '../core.js';
 import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS } from '../pricing.js';
 import { SPARKLE } from '../gallery.js';
+import { attachBubble } from '../bubble.js';
 import { gsap } from '../vendor/gsap.js';
 import { countTo } from '../motion.js';
 import { glideTo, jumpToTop } from '../smooth.js';
@@ -61,13 +62,13 @@ export function order(root) {
   const card = ([plan, p]) => html`
     <label class="pkg">
       <input type="radio" name="plan" value="${plan}" ${d.plan === plan && 'checked'}>
-      <span class="pkg-card">
+      <span class="pkg-card" data-dust="frame">
         <span class="pkg-fill" aria-hidden="true"></span><span class="pkg-fill is-chosen" aria-hidden="true"></span><span class="pkg-frame" aria-hidden="true"></span>
         <span class="pkg-body">
-          <img class="pkg-art" src="/assets/${p.art}" alt="" width="420" height="420">
-          <b>${p.name}</b>
-          <strong>${plan === 'custom' ? `From ${aed(startingAt)}` : aed(prices[plan])}</strong>
-          <span class="pkg-items">${p.items.map((i) => html`<span>${i}</span>`)}</span>
+          <img class="pkg-art" src="/assets/${p.art}" alt="" width="420" height="420" data-dust="emblem">
+          <b data-clear>${p.name}</b>
+          <strong data-clear>${plan === 'custom' ? `From ${aed(startingAt)}` : aed(prices[plan])}</strong>
+          <span class="pkg-items" data-clear>${p.items.map((i) => html`<span>${i}</span>`)}</span>
           <span class="pkg-mark" aria-hidden="true">${icon('M5 12.500l4.500 4.500L19 7.500')}</span>
         </span>
       </span>
@@ -84,9 +85,10 @@ export function order(root) {
     <label>${label}<textarea name="${name}" rows="${rows}" maxlength="${max}" ${required && 'required'} aria-describedby="err-${name}" placeholder="${placeholder}">${d[name]}</textarea>${required && problem(name)}</label>`;
 
   root.innerHTML = String(html`
-    <section class="section wiz" data-clear>
-      <header class="wiz-head">
+    <section class="section wiz">
+      <header class="wiz-head" data-clear>
         <h1>Create your order</h1>
+        <div class="divider" aria-hidden="true" data-dust="divider">${sparkle}</div>
         <p>Tell us about your special moment and we’ll bring it to life.</p>
       </header>
 
@@ -101,7 +103,7 @@ export function order(root) {
         <div class="wiz-grid">
           <div class="wiz-main">
             <section class="wiz-step" data-step="1" aria-labelledby="h-step1">
-              <div class="panel">
+              <div class="panel" data-clear>
                 <h2 id="h-step1" tabindex="-1" data-config-title></h2>
                 <div class="own" data-own>
                   <fieldset class="picks">
@@ -119,23 +121,23 @@ export function order(root) {
                 </div>
                 <div data-fixed>
                   <ul class="included" data-included></ul>
-                  <button type="button" class="link" data-customise>Want to change something? Switch to Custom</button>
+                  <button type="button" class="orb mini" data-customise>Want to change something? Switch to Custom</button>
                 </div>
                 <fieldset class="line-row" data-people>
                   <legend>Number of characters</legend>
                   <div class="people-count">
-                    <button type="button" class="step-btn" data-count="-1" aria-label="Fewer characters">−</button>
+                    <button type="button" class="orb step-btn" data-count="-1" aria-label="Fewer characters">−</button>
                     <output data-characters aria-live="polite"></output>
-                    <button type="button" class="step-btn" data-count="1" aria-label="More characters">+</button>
+                    <button type="button" class="orb step-btn" data-count="1" aria-label="More characters">+</button>
                   </div>
                   <p>Up to ${INCLUDED_CHARACTERS} characters included. ${aed(prices.extraCharacter)} per additional character.</p>
                 </fieldset>
               </div>
-              <a class="back-link" href="/services"><span class="arrow" aria-hidden="true">←</span> Back to services</a>
+              <a class="orb mini back-link" href="/services"><span class="arrow" aria-hidden="true">←</span> Back to services</a>
             </section>
 
             <section class="wiz-step" data-step="2" aria-labelledby="h-step2" hidden>
-              <div class="panel">
+              <div class="panel" data-clear>
                 <h2 id="h-step2" tabindex="-1">Personalise your design</h2>
                 <fieldset class="group">
                   <legend>Contact details</legend>
@@ -169,8 +171,8 @@ export function order(root) {
                   <legend data-files-title></legend>
                   <div class="drop" data-drop>
                     ${icon('M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3')}
-                    ${me ? html`<p>Drag your photos here, or</p><button type="button" class="btn light small" data-browse>Browse files</button>`
-                      : html`<p>Sign in to add photos. What you have typed is kept.</p><button type="button" class="btn light small" data-sign-in>Sign in</button>`}
+                    ${me ? html`<p>Drag your photos here, or</p><button type="button" class="orb mini" data-browse>Browse files</button>`
+                      : html`<p>Sign in to add photos. What you have typed is kept.</p><button type="button" class="orb mini" data-sign-in>Sign in</button>`}
                     <small>${`Up to ${MAX_FILES} pictures, JPG, PNG or WebP, ${uploadRules.maxMb} MB each.`}</small>
                     <input type="file" data-picker multiple hidden accept="${uploadRules.types.join(',')}">
                     <input type="file" data-replacer hidden accept="${uploadRules.types.join(',')}">
@@ -180,25 +182,25 @@ export function order(root) {
                   <p class="privacy-note">Please share only pictures you have permission to give us.</p>
                 </fieldset>
               </div>
-              <button type="button" class="back-link" data-go="1"><span class="arrow" aria-hidden="true">←</span> Back to packages</button>
+              <button type="button" class="orb mini back-link" data-go="1"><span class="arrow" aria-hidden="true">←</span> Back to packages</button>
             </section>
 
             <section class="wiz-step" data-step="3" aria-labelledby="h-step3" hidden>
-              <div class="panel">
+              <div class="panel" data-clear>
                 <h2 id="h-step3" tabindex="-1">Review your request</h2>
                 <div data-review></div>
               </div>
-              <button type="button" class="back-link" data-go="2"><span class="arrow" aria-hidden="true">←</span> Back to personalisation</button>
+              <button type="button" class="orb mini back-link" data-go="2"><span class="arrow" aria-hidden="true">←</span> Back to personalisation</button>
             </section>
           </div>
 
-          <aside class="osum panel" aria-label="Order summary">
+          <aside class="osum panel" aria-label="Order summary" data-clear>
             <h2>Order summary</h2>
             <ul data-lines></ul>
             <p class="osum-saving" data-saving hidden></p>
             <div class="osum-total"><span>Estimated total</span><output data-total></output></div>
             <p class="sr-only" aria-live="polite" data-said></p>
-            <button type="button" class="btn wide osum-cta" data-next></button>
+            <button type="button" class="orb how-cta osum-cta" data-next data-dust="cta"></button>
             <p class="osum-note">No payment is required until your request is approved.</p>
           </aside>
         </div>
@@ -220,12 +222,15 @@ export function order(root) {
       <button type="button" class="bar-total" aria-expanded="false" aria-controls="bar-sheet">
         <small>Estimated total</small><output data-total></output><span class="bar-more">View summary</span>
       </button>
-      <button type="button" class="btn blush bar-cta" data-next></button>
+      <button type="button" class="orb how-cta bar-cta" data-next></button>
     </div>`);
   document.body.append(bar);
   document.body.classList.add('has-orderbar');
 
   const stepsNav = $('.steps');
+  const stepBubble = attachBubble(stepsNav.querySelector('ol'), 'order-steps', '.step:not(:disabled)', (row) => row.querySelector('[aria-current]'));
+  const logoBubble = attachBubble($('.segments'), 'order-logo', 'label',
+    (row) => row.querySelector('input:checked')?.closest('label'));
 
   // ---------- What is chosen ----------
   const read = () => {
@@ -300,6 +305,7 @@ export function order(root) {
       gsap.fromTo($('[data-own]'), { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: 0.4, ease: 'power2.out', clearProps: 'height,opacity' });
     }
     planShown = d.plan;
+    logoBubble.settle();
     const rows = String(summaryRows());
     page.querySelector('.osum [data-lines]').innerHTML = rows;
     bar.querySelector('[data-lines]').innerHTML = rows;
@@ -325,9 +331,9 @@ export function order(root) {
           ${f.status === 'error' && html`<small class="field-error">${f.error}</small>`}
         </div>
         <span class="ref-actions">
-          ${f.status === 'error' && f.file && html`<button type="button" class="link" data-retry>Retry</button>`}
-          <button type="button" class="link" data-replace>Replace</button>
-          <button type="button" class="link" data-remove>Remove</button>
+          ${f.status === 'error' && f.file && html`<button type="button" class="orb mini" data-retry>Retry</button>`}
+          <button type="button" class="orb mini" data-replace>Replace</button>
+          <button type="button" class="orb mini" data-remove>Remove</button>
         </span>
       </li>`)}`);
   }
@@ -408,7 +414,7 @@ export function order(root) {
     const q = price();
     const part = (title, to, body) => html`
       <section class="review">
-        <header><h3>${title}</h3><button type="button" class="link" data-go="${to}" aria-label="Edit ${title}">Edit</button></header>
+        <header><h3>${title}</h3><button type="button" class="orb mini" data-go="${to}" aria-label="Edit ${title}">Edit</button></header>
         ${body}
       </section>`;
     const facts = (list) => html`<dl>${list.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
@@ -449,6 +455,7 @@ export function order(root) {
     });
     if (step === 3) review();
     update();
+    stepBubble.settle();
     if (!move) return;
     const panel = $(`[data-step="${step}"]`);
     if (step === 1 && !reducedMotion()) gsap.fromTo($('[data-pkgs]'), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, clearProps: 'opacity,transform' });
@@ -474,8 +481,8 @@ export function order(root) {
         <p>Your order request has been received. We’ll notify you once it has been reviewed.</p>
         <p class="done-number"><span>Order reference</span><b dir="ltr">${created.number}</b></p>
         <div class="wiz-actions">
-          <a class="btn" href="/orders">View my order</a>
-          <a class="btn light" href="/">Back to home</a>
+          <a class="orb how-cta" href="/orders">View my order</a>
+          <a class="orb how-cta" href="/">Back to home</a>
         </div>
       </section>`);
     jumpToTop();
@@ -565,7 +572,7 @@ export function order(root) {
   const wanted = d.step;
   update();
   show(wanted, { move: false });
-  stopDust = startPageDust(page);
+  stopDust = startPageDust(page, { rich: 1.5 });
   // The emblems settle into their frames as the page arrives.
   if (!reducedMotion()) gsap.from(page.querySelectorAll('.pkg-art'), { opacity: 0, scale: 0.85, duration: 0.6, stagger: 0.09, ease: 'power3.out', clearProps: 'opacity,transform' });
 

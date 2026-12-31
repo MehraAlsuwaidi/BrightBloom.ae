@@ -396,7 +396,8 @@ export function startLetterDust(scene, stage) {
  * Dust for a whole page, on one canvas laid over the window. It gathers around whatever is marked
  * `data-dust` (emblems, frames, dividers, buttons), and stays off anything marked `data-clear`.
  */
-export function startPageDust(page) {
+/** `rich` gives more, larger and brighter motes. */
+export function startPageDust(page, { rich = 1 } = {}) {
   if (reducedMotion()) return () => {};
   const canvas = document.createElement('canvas');
   canvas.className = 'page-dust';
@@ -429,8 +430,8 @@ export function startPageDust(page) {
   const mote = (extra) => ({
     colour: Math.floor(random(0, tones.length)),
     star: Math.random() < 0.09,
-    size: random(1, 3),
-    alpha: random(0.3, 0.7),
+    size: random(1, 3) * (1 + (rich - 1) / 2),
+    alpha: random(0.3, 0.7) * rich,
     swayX: random(5, 16), swayY: random(5, 14),
     periodX: random(9, 20), periodY: random(9, 20),
     phaseX: random(0, 7), phaseY: random(0, 7),
@@ -441,17 +442,17 @@ export function startPageDust(page) {
 
   const motes = anchors.flatMap((el, anchor) => {
     const kind = el.dataset.dust;
-    const count = Math.round(COUNT[kind] * budget);
+    const count = Math.round(COUNT[kind] * budget * rich);
     return Array.from({ length: count }, () => mote({ anchor, home: spot(kind) }));
   });
   // A few in the open air, placed in the window itself.
-  for (let i = Math.round(16 * budget); i > 0; i -= 1) motes.push(mote({ anchor: -1, home: { x: random(0, 1), y: random(0.1, 1) }, alpha: random(0.2, 0.45) }));
+  for (let i = Math.round(16 * budget * rich * rich); i > 0; i -= 1) motes.push(mote({ anchor: -1, home: { x: random(0, 1), y: random(0.1, 1) }, alpha: random(0.2, 0.45) * rich }));
   // And some that only show around an emblem or button while it is pointed at.
   anchors.forEach((el, anchor) => {
     if (!fine || !['emblem', 'cta'].includes(el.dataset.dust)) return;
     for (let i = 0; i < 8; i += 1) motes.push(mote({ anchor, home: spot(el.dataset.dust), only: true }));
   });
-  const hosts = anchors.map((el) => (el.dataset.dust === 'emblem' ? el.closest('.tier-card, .osum') : el.dataset.dust === 'cta' ? el : null));
+  const hosts = anchors.map((el) => (el.dataset.dust === 'emblem' ? el.closest('.tier-card, .pkg') : el.dataset.dust === 'cta' ? el : null));
 
   let width = 0;
   let height = 0;
@@ -477,7 +478,8 @@ export function startPageDust(page) {
         if (m.hover < 0.03) continue;
       }
       const box = m.anchor < 0 ? { left: 0, top: 0, width, height, bottom: height } : boxes[m.anchor];
-      if (box.bottom < -30 || box.top > height + 30) continue;
+      // Nothing gathers round what is not on screen, or not shown at all.
+      if (!box.width || box.bottom < -30 || box.top > height + 30) continue;
       let x = box.left + m.home.x * box.width + m.swayX * Math.sin((clock / m.periodX) * Math.PI * 2 + m.phaseX);
       let y = box.top + m.home.y * box.height + m.swayY * Math.cos((clock / m.periodY) * Math.PI * 2 + m.phaseY);
       const dx = x - pointer.x;
@@ -494,7 +496,7 @@ export function startPageDust(page) {
       const through = ((clock + m.offset) % (m.blink + 6)) / m.blink;
       const twinkle = through < 1 ? Math.sin(through * Math.PI) ** 2 : 0;
       const breathe = 0.7 + 0.3 * Math.sin(clock / m.blink + m.phaseX);
-      ink.globalAlpha = Math.min(0.75, m.alpha * breathe + twinkle * 0.25) * (m.only ? m.hover : 1);
+      ink.globalAlpha = Math.min(0.9, m.alpha * breathe + twinkle * 0.25) * (m.only ? m.hover : 1);
       if (m.star) {
         const size = m.size * (2.4 + twinkle);
         ink.save();
