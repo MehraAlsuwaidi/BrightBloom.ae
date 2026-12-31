@@ -36,7 +36,6 @@ export const PHRASES = {
   // The storybook section at the top of the home page
   'Turning Your Special Moments': 'نحوّل لحظاتكم المميزة', into: 'إلى', 'Beautiful Stories.': 'قصص جميلة.',
   'At BrightBloom, we bring life’s most precious moments to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations.': 'في برايت بلوم نحيي أغلى لحظات الحياة برسوم متحركة مخصصة ورسومات مصممة خصيصاً ودعوات رقمية متقنة.',
-  'Inspired by real people and genuine emotions, every creation is uniquely designed to tell your story in a memorable and meaningful way.': 'نستلهم من أشخاص حقيقيين ومشاعر صادقة، ونصمم كل عمل ليحكي قصتكم بطريقة لا تُنسى وذات معنى.',
   'Personalised Animations': 'رسوم متحركة مخصصة', 'Beautifully animated stories featuring your loved ones.': 'قصص متحركة جميلة أبطالها أحبابكم.',
   'Digital Invitations': 'دعوات رقمية', 'Elegant e-cards and invitations for every occasion.': 'بطاقات ودعوات إلكترونية أنيقة لكل مناسبة.',
   'Emotional Storytelling': 'قصص تلامس المشاعر', 'Meaningful storylines crafted around your family and memories.': 'حكايات ذات معنى عن عائلتكم وذكرياتكم.',

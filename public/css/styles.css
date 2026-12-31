@@ -213,6 +213,7 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 .line > span { display: block; }
 .story-copy p { max-width: 46ch; }
 .story-copy p + p { margin-top: 14px; }
+.story-copy .story-action { display: flex; margin-top: clamp(20px, 2.4vw, 30px); }
 
 /* Fairy dust drifts over the artwork and under the words. */
 .fairydust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -251,6 +252,7 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
   .story-copy p { margin-inline: auto; }
   /* Stacked, everything is centred, the logo included. */
   .story-copy .story-logo, .story-copy .divider { margin-inline: auto; }
+  .story-copy .story-action { justify-content: center; }
   .story-art { align-self: stretch; }
   .story-art-in { aspect-ratio: 4 / 3;
     -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 95%, transparent), linear-gradient(to bottom, transparent, rgb(0 0 0 / .2) 3%, rgb(0 0 0 / .65) 7%, #000 13%, #000 91%, transparent);

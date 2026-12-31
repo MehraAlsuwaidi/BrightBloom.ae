@@ -239,7 +239,7 @@ function story() {
             <span class="line"><span>into <em>Beautiful Stories.</em></span></span>
           </h1>
           <p>At BrightBloom, we bring life’s most precious moments to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations.</p>
-          <p>Inspired by real people and genuine emotions, every creation is uniquely designed to tell your story in a memorable and meaningful way.</p>
+          <p class="story-action"><a class="orb how-cta" href="/order">Order Now <span class="arrow" aria-hidden="true">→</span></a></p>
         </div>
       </div>
       <div class="offers">${OFFERS.map(offerCard)}</div>
