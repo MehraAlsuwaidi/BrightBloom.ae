@@ -31,8 +31,8 @@ export function order(root) {
             <legend>Package</legend>
             <div class="plans">
               ${plan('package1', 'Essential', ['Personalised video', '2 characters', 'Standard logo'], aed(prices.package1))}
-              ${plan('package2', 'Signature', ['Personalised video', '2 characters', 'Standard logo', 'Digital card'], aed(prices.package2))}
-              ${plan('package3', 'Luxury', ['Personalised video', '2 characters', 'Custom logo design', 'Digital card'], aed(prices.package3))}
+              ${plan('package2', 'Signature', ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'], aed(prices.package2))}
+              ${plan('package3', 'Luxury', ['Personalised video', '2 characters', 'Custom logo design', 'Standard digital card'], aed(prices.package3))}
               ${plan('custom', 'Custom', ['Choose your own services'], `From ${aed(Math.min(prices.customBase, prices.image, prices.customLogo))}`)}
             </div>
           </fieldset>
@@ -53,7 +53,7 @@ export function order(root) {
               <label class="option"><input type="checkbox" name="video" ${draft.video !== false ? 'checked' : ''}><span>Personalised video</span><em>${aed(prices.customBase)}</em></label>
               ${[['none', 'No logo', ''], ['normal', 'Standard logo', 'Included with video'], ['custom', 'Custom logo', `+ ${aed(prices.customLogo)}`]].map(([v, label, cost]) => html`
                 <label class="option"><input type="radio" name="logo" value="${v}" ${draft.logo === v ? 'checked' : ''}><span>${label}</span><em>${cost}</em></label>`)}
-              <label class="option"><input type="checkbox" name="image" ${draft.image ? 'checked' : ''}><span>Digital card</span><em>+ ${aed(prices.image)}</em></label>
+              <label class="option"><input type="checkbox" name="image" ${draft.image ? 'checked' : ''}><span>Personalised digital card</span><em>+ ${aed(prices.image)}</em></label>
             </div>
           </fieldset>
 

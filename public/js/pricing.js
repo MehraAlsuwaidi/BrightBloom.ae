@@ -37,8 +37,8 @@ export function quote(selection, prices) {
   const add = (label, amount) => lines.push({ label, amount });
 
   if (plan === 'package1') add('Essential: video, 2 characters, standard logo', prices.package1);
-  if (plan === 'package2') add('Signature: video, 2 characters, standard logo, digital card', prices.package2);
-  if (plan === 'package3') add('Luxury: video, 2 characters, custom logo design, digital card', prices.package3);
+  if (plan === 'package2') add('Signature: video, 2 characters, standard logo, standard digital card', prices.package2);
+  if (plan === 'package3') add('Luxury: video, 2 characters, custom logo design, standard digital card', prices.package3);
   if (plan === 'custom' && video) add('Personalised video, up to 2 characters', prices.customBase);
 
   const extra = video ? Math.max(0, characters - INCLUDED_CHARACTERS) : 0;
@@ -47,7 +47,7 @@ export function quote(selection, prices) {
   if (plan === 'custom') {
     if (logo === 'custom') add('Custom logo', prices.customLogo);
     else if (logo === 'normal' && video) add('Standard logo', 0);
-    if (image === true) add('Digital card', prices.image);
+    if (image === true) add('Personalised digital card', prices.image);
     if (!lines.length) throw new Error('Choose at least one service.');
   }
 

@@ -16,9 +16,9 @@ const TIERS = [
   { plan: 'package1', key: 'essential', name: 'Essential', logo: 'normal', card: false,
     items: ['Personalised video', '2 characters', 'Standard logo'] },
   { plan: 'package2', key: 'signature', name: 'Signature', logo: 'normal', card: true,
-    items: ['Personalised video', '2 characters', 'Standard logo', 'Digital card'] },
+    items: ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'] },
   { plan: 'package3', key: 'luxury', name: 'Luxury', logo: 'custom', card: true,
-    items: ['Personalised video', '2 characters', 'Custom logo design', 'Digital card'] },
+    items: ['Personalised video', '2 characters', 'Custom logo design', 'Standard digital card'] },
 ];
 
 let shown = false; // the entrance plays once a visit
@@ -74,7 +74,7 @@ export function services(root) {
           <fieldset class="picks">
             <legend class="sr-only">Services</legend>
             ${pick('video', 'Personalised Video', prices.customBase, true)}
-            ${pick('image', 'Digital Card', prices.image, false)}
+            ${pick('image', 'Personalised Digital Card', prices.image, false)}
             ${pick('logo', 'Custom Logo', prices.customLogo, false)}
           </fieldset>
           <fieldset class="build-people">
@@ -122,7 +122,7 @@ export function services(root) {
     const extra = values.video ? Math.max(0, characters - INCLUDED_CHARACTERS) * prices.extraCharacter : 0;
     const rows = [
       values.video && ['Personalised Video', prices.customBase],
-      values.image && ['Digital Card', prices.image],
+      values.image && ['Personalised Digital Card', prices.image],
       values.logo === 'custom' && ['Custom Logo', prices.customLogo],
       values.video && ['Additional characters', extra],
     ].filter(Boolean);
