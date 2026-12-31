@@ -960,10 +960,11 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 .premade .chips { justify-content: center; }
 .premade .product.is-out { display: none; }
 .premade .products { position: relative; align-content: start; }
-.premade .chips { position: relative; }
-.premade .chips .chip { position: relative; z-index: 1; transition: color .35s, border-color .35s; }
-.chip-slide { position: absolute; left: 0; top: 0; border-radius: 99px; background: var(--wine); pointer-events: none; }
-.premade .chips.has-slide .chip[aria-pressed=true] { background: transparent; border-color: transparent; color: #fff; }
+.premade .chips { position: relative; width: max-content; max-width: 100%; margin-inline: auto; flex-wrap: nowrap; gap: 4px; padding: 6px; border-radius: 99px; background: rgb(255 255 255 / .5); border: 1px solid var(--edge); box-shadow: 0 14px 30px -22px rgb(60 10 28 / .5); }
+.premade .chips .chip, .premade .chips .chip[aria-pressed=true] { position: relative; z-index: 1; min-height: 44px; padding: 9px 20px; background: none; border-color: transparent; color: var(--ink); font-weight: 600; transition: color .25s; }
+.premade .chips .chip:hover, .premade .chips .chip[aria-pressed=true] { color: var(--wine); }
+.how-cta.orb.buy-cta { width: auto; height: 46px; padding: 0 18px; font-size: .9rem; white-space: nowrap; }
+.premade .product .buy { flex-wrap: wrap; gap: 8px; }
 /* A small lift under the pointer. `translate` leaves `transform` to the animations. */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .premade .product { transition: translate .45s var(--ease), box-shadow .45s var(--ease); }

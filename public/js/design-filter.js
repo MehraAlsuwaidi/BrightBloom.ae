@@ -1,6 +1,7 @@
-// All / Videos / Images on the Designs page: the pill slides to the choice and the cards rearrange.
+// All / Videos / Images on the Designs page: the glass bubble moves to the choice and the cards rearrange.
 import { gsap, Flip, ScrollTrigger } from './vendor/gsap.js';
 import { reducedMotion } from './core.js';
+import { attachBubble } from './bubble.js';
 
 gsap.registerPlugin(Flip);
 
@@ -12,22 +13,8 @@ export function designFilter(section) {
   const chips = [...group.querySelectorAll('[data-filter]')];
   const cards = [...list.querySelectorAll('.product')];
 
-  const pill = document.createElement('span');
-  pill.className = 'chip-slide';
-  pill.setAttribute('aria-hidden', 'true');
-  group.prepend(pill);
-  group.classList.add('has-slide');
-
-  const place = (animate) => {
-    const chip = chips.find((c) => c.getAttribute('aria-pressed') === 'true');
-    gsap.to(pill, {
-      x: chip.offsetLeft, y: chip.offsetTop, width: chip.offsetWidth, height: chip.offsetHeight,
-      duration: animate && !reducedMotion() ? 0.55 : 0, ease: 'power3.inOut', overwrite: true,
-    });
-  };
-  const sizes = new ResizeObserver(() => place(false));
-  sizes.observe(group);
-  chips.forEach((c) => sizes.observe(c));
+  // The same glass bubble as the menu: it follows the pointer and rests on the chosen filter.
+  const bubble = attachBubble(group, 'design-filter', '[data-filter]', (row) => row.querySelector('[aria-pressed=true]'));
 
   // First the cards that are going fade where they stand, then the others glide into place.
   let leave;
@@ -45,7 +32,7 @@ export function designFilter(section) {
   function choose(chip) {
     if (chip.getAttribute('aria-pressed') === 'true') return;
     chips.forEach((c) => c.setAttribute('aria-pressed', c === chip));
-    place(true);
+    bubble.settle();
     const wanted = (card) => chip.dataset.filter === 'all' || card.dataset.kind === chip.dataset.filter;
     const filter = () => cards.forEach((card) => card.classList.toggle('is-out', !wanted(card)));
     if (reducedMotion()) { filter(); ScrollTrigger.refresh(); return; }
@@ -83,12 +70,9 @@ export function designFilter(section) {
     chip.addEventListener('click', click);
     return () => chip.removeEventListener('click', click);
   });
-  place(false);
-
   return () => {
     clicks.forEach((off) => off());
-    sizes.disconnect();
     stop();
-    gsap.killTweensOf([pill, ...cards]);
+    gsap.killTweensOf(cards);
   };
 }

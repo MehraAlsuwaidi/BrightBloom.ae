@@ -13,7 +13,7 @@ function products() {
         <button class="frame" data-preview="${p.id}" aria-label="Preview ${p.title}">${media(p.media, p.title)}</button>
         <h3>${p.title}</h3>
         <p>${p.description}</p>
-        <div class="buy"><strong>${aed(p.price)}</strong><a class="btn small" href="/buy/${p.id}">Buy design</a></div>
+        <div class="buy"><strong>${aed(p.price)}</strong><a class="orb how-cta buy-cta" href="/buy/${p.id}">Buy design <span class="arrow" aria-hidden="true">→</span></a></div>
       </article>`)}
   </div>`;
 }
