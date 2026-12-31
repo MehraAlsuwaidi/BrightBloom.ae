@@ -413,7 +413,7 @@ export function startPageDust(page) {
   const small = innerWidth < 768;
   const budget = small ? 0.4 : modest ? 0.6 : 1;
   const anchors = [...page.querySelectorAll('[data-dust]')];
-  const keepOff = [...page.querySelectorAll('[data-clear]')];
+  const keepOff = [...(page.matches('[data-clear]') ? [page] : []), ...page.querySelectorAll('[data-clear]')];
   const COUNT = { emblem: 9, frame: 8, divider: 5, cta: 3 };
 
   /** A spot on or around an element, as fractions of its box. */
