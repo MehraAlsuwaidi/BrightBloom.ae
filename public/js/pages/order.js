@@ -275,30 +275,31 @@ export function order(root) {
     }
   };
 
-  /** The summary's rows: what is chosen, then anything charged on top. */
+  /** The summary, set out like an invoice: what is paid for, what comes with it, then anything on top. */
   const summaryRows = () => {
     const choice = chosen();
-    const included = (label) => [label, 'Included'];
-    let rows;
-    if (d.plan === 'custom') {
-      rows = [
-        choice.video && ['Personalised video', aed(prices.customBase)],
-        choice.image && ['Custom digital card', aed(prices.image)],
-        choice.logo === 'custom' && ['Custom logo', aed(prices.customLogo)],
-        choice.logo === 'normal' && included('Standard logo'),
-      ];
-    } else {
-      rows = [[`${PACKAGES[d.plan].name} package`, aed(prices[d.plan])], ...PACKAGES[d.plan].items.filter((i) => i !== '2 characters').map(included)];
-    }
+    const own = d.plan === 'custom';
+    const priced = (own ? [
+      choice.video && ['Personalised video', aed(prices.customBase)],
+      choice.image && ['Custom digital card', aed(prices.image)],
+      choice.logo === 'custom' && ['Custom logo', aed(prices.customLogo)],
+    ] : [[`${PACKAGES[d.plan].name} package`, aed(prices[d.plan])]]).filter(Boolean);
+    const included = own
+      ? [choice.logo === 'normal' && 'Standard logo']
+      : PACKAGES[d.plan].items.filter((i) => i !== '2 characters');
+    const extras = [];
     if (choice.video) {
+      included.push(characterCount(Math.min(d.characters, INCLUDED_CHARACTERS)));
       const extra = d.characters - INCLUDED_CHARACTERS;
-      rows.push(included(characterCount(Math.min(d.characters, INCLUDED_CHARACTERS))));
-      if (extra > 0) rows.push([`Extra characters × ${extra}`, aed(extra * prices.extraCharacter)]);
+      if (extra > 0) extras.push([`Extra characters × ${extra}`, aed(extra * prices.extraCharacter)]);
     }
-    if (isExpress(d.neededBy)) rows.push(['Express delivery', aed(prices.express)]);
-    rows = rows.filter(Boolean);
-    return html`${rows.map(([label, amount]) => html`<li><span>${label}</span><b>${amount}</b></li>`)}
-      ${!rows.length && html`<li><span>Choose at least one service.</span></li>`}`;
+    if (isExpress(d.neededBy)) extras.push(['Express delivery', aed(prices.express)]);
+    const row = ([label, amount]) => html`<li class="inv-row"><span>${label}</span><b>${amount}</b></li>`;
+    return html`
+      ${priced.map(row)}
+      ${included.filter(Boolean).map((label) => html`<li class="inv-inc"><span>${label}</span><b>Included</b></li>`)}
+      ${extras.length > 0 && html`<li class="inv-head">Additional charges</li>${extras.map(row)}`}
+      ${!priced.length && !extras.length && html`<li class="inv-row"><span>Choose at least one service.</span></li>`}`;
   };
 
   let planShown = d.plan;
