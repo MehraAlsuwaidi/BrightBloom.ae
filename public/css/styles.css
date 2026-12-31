@@ -876,6 +876,11 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 .wiz .orb.mini, #orderbar .orb.mini { width: auto; height: auto; min-height: 44px; padding: 6px 18px; font-size: .88rem; line-height: 1.25; text-align: center; text-decoration: none; }
 .wiz .how-cta.orb, .done .how-cta.orb, #orderbar .how-cta.orb { width: auto; min-width: 150px; height: auto; min-height: 54px; padding: 8px 26px; font-size: 1rem; line-height: 1.25; text-align: center; text-decoration: none; }
 .wiz .how-cta.osum-cta.orb { width: 100%; padding-inline: 14px; }
+/* The button that moves the order on is the same bubble in deep burgundy, so it stands out. */
+.wiz .how-cta.osum-cta.orb, #orderbar .how-cta.bar-cta.orb { color: #fff4ea; border-color: rgb(255 255 255 / .55);
+  background: linear-gradient(180deg, #96304f, var(--wine) 55%, #4a1226);
+  box-shadow: 0 0 0 1px rgb(98 28 51 / .3), 0 10px 20px -10px rgb(98 28 51 / .75), inset 0 2px 3px rgb(255 255 255 / .35), inset 0 -6px 10px -4px rgb(255 190 205 / .35); }
+.wiz .how-cta.osum-cta.orb::before, #orderbar .how-cta.bar-cta.orb::before { opacity: .3; }
 .wiz .orb:not(:disabled):hover, .done .orb:hover { animation: jelly .6s var(--ease); }
 .wiz .orb:disabled, #orderbar .orb:disabled { opacity: .5; cursor: default; transform: none; }
 .steps ol { position: relative; }
