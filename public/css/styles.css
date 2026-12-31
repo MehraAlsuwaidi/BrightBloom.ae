@@ -324,27 +324,23 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 .work.is-active .work-face { border-color: #f7e2c4; box-shadow: 0 0 0 2px #f7e2c4, 0 0 30px 2px rgb(255 221 182 / .85), 0 30px 46px -26px rgb(58 12 29 / .65); }
 .work.is-active .work-face::after { opacity: .7; }
 .work:focus-visible .work-face { outline: 3px solid var(--rose); outline-offset: 3px; }
-.work-info { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; padding: 12px 12px 16px; text-align: center; opacity: 0; transition: opacity .4s var(--ease);
-  background: linear-gradient(transparent, rgb(98 28 51 / .9) 36%, rgb(58 12 29 / .97)); }
-.work-info > * { transform: translateY(14px); opacity: 0; transition: transform .5s var(--ease), opacity .5s var(--ease); }
-.work-badge { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 4px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .65); background: rgb(255 255 255 / .2); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.work-badge .ico { width: 17px; height: 17px; }
-.work-title { font: 400 1.05rem/1.25 var(--hero); text-wrap: balance; }
-.work-sub { font-size: .8rem; line-height: 1.4; opacity: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.work-info { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 20px; opacity: 0; transition: opacity .4s var(--ease);
+  background: linear-gradient(transparent, rgb(98 28 51 / .28)); }
+.work-badge { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; border: 1px solid rgb(255 255 255 / .8); background: rgb(98 28 51 / .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transform: translateY(14px); opacity: 0; transition: transform .5s var(--ease), opacity .5s var(--ease); }
+.work-badge .ico { width: 20px; height: 20px; }
 
-/* The card being looked at: its title, a champagne edge, and the others stepping back. */
+/* The card being looked at: its play or preview icon, a champagne edge, and the others stepping back. */
 .work.is-focus { z-index: 200 !important; opacity: 1 !important; }
 .work.is-focus .work-face { filter: none; }
 .is-focusing .work:not(.is-focus) .work-face { filter: blur(2.5px); opacity: .72; }
 .work.is-focus .work-face { transform: scale(1.04); box-shadow: 0 34px 50px -24px rgb(58 12 29 / .7); }
-.work.is-focus .work-face::after, .work.is-focus .work-info, .work.is-focus .work-info > * { opacity: 1; }
-.work.is-focus .work-info > * { transform: none; }
-.work.is-focus .work-title { transition-delay: .06s; }
-.work.is-focus .work-sub { transition-delay: .12s; }
-/* Touch screens have no hover, so the middle card shows its title. */
+.work.is-focus .work-face::after, .work.is-focus .work-info, .work.is-focus .work-badge { opacity: 1; }
+.work.is-focus .work-badge { transform: none; }
+/* Touch screens have no hover, so the middle card shows its icon. */
 @media (hover: none) {
-  .work.is-active .work-face::after, .work.is-active .work-info, .work.is-active .work-info > * { opacity: 1; }
-  .work.is-active .work-info > * { transform: none; }
+  .work.is-active .work-face::after, .work.is-active .work-info, .work.is-active .work-badge { opacity: 1; }
+  .work.is-active .work-badge { transform: none; }
 }
 
 .flow-arrow { position: absolute; top: calc(50% - 46px); z-index: 210; }
@@ -387,7 +383,7 @@ html.locked { overflow: hidden; }
   .flow-arrow { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb, .work-face, .work-info, .work-info > *, .dot::before { transition: none !important; }
+  .orb, .work-face, .work-info, .work-badge, .dot::before { transition: none !important; }
 }
 
 /* ---------- Forms ---------- */

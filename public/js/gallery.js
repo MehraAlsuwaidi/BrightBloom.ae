@@ -45,8 +45,6 @@ export function gallery() {
                     ${media(work.media, work.title)}
                     <span class="work-info">
                       <span class="work-badge">${icon(video ? 'play' : 'eye')}</span>
-                      <span class="work-title">${work.title}</span>
-                      <span class="work-sub">${about(work)}</span>
                     </span>
                   </span>
                 </button>`;
