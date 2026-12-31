@@ -63,6 +63,28 @@ async function addColumns(client) {
   }
 }
 
+/**
+ * The price list of 31 December 2026. A price list saved from the admin panel outlives the defaults,
+ * so the two prices that changed are moved on once, and only where they still held the old figure.
+ */
+async function newPrices(client) {
+  const tx = await client.transaction('write');
+  try {
+    const claimed = await tx.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('prices-2027', 'true')");
+    if (claimed.rowsAffected) {
+      for (const [key, was, now] of [['extraCharacter', 150, 200], ['customLogo', 200, 250]]) {
+        await tx.execute({
+          sql: `UPDATE settings SET value = json_set(value, '$.${key}', ?) WHERE key = 'prices' AND json_extract(value, '$.${key}') = ?`,
+          args: [now, was],
+        });
+      }
+    }
+    await tx.commit();
+  } finally {
+    tx.close();
+  }
+}
+
 export const DEFAULT_SETTINGS = {
   prices: DEFAULT_PRICES,
   whatsapp: '971527719930',
@@ -110,6 +132,8 @@ export function openDb(config) {
     async settings() {
       const out = { ...DEFAULT_SETTINGS };
       for (const row of await db.all('SELECT key, value FROM settings')) out[row.key] = JSON.parse(row.value);
+      // A saved list may be older than a price added since.
+      out.prices = { ...DEFAULT_PRICES, ...out.prices };
       // The stand-in number from before launch may have been saved along with other settings.
       if (out.whatsapp === '971500000000') out.whatsapp = DEFAULT_SETTINGS.whatsapp;
       return out;
@@ -124,6 +148,7 @@ export function openDb(config) {
         await connect().executeMultiple(SCHEMA);
         await addColumns(connect());
         await seed(connect());
+        await newPrices(connect());
       })().catch((error) => { starting = null; throw error; });
       return starting;
     },

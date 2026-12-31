@@ -4,11 +4,13 @@ import { countTo } from '../motion.js';
 
 const DRAFT = 'bb_draft';
 const loadDraft = () => JSON.parse(sessionStorage.getItem(DRAFT) || '{}');
+/** Carry a choice made elsewhere to the order form, keeping any details already typed. */
+export const chooseService = (choice) => sessionStorage.setItem(DRAFT, JSON.stringify({ ...loadDraft(), ...choice }));
 
 export function order(root) {
   const { prices, occasions } = state.site;
   const me = user();
-  const draft = { plan: 'package1', characters: 2, logo: 'normal', image: false, ...loadDraft() };
+  const draft = { plan: 'package1', characters: 2, logo: 'normal', image: false, video: true, ...loadDraft() };
 
   const plan = (value, title, items, price) => html`
     <label class="plan">
@@ -28,13 +30,14 @@ export function order(root) {
           <fieldset class="glass card">
             <legend>Package</legend>
             <div class="plans">
-              ${plan('package1', 'Package 1', ['Video', '2 characters', 'Normal logo'], aed(prices.package1))}
-              ${plan('package2', 'Package 2', ['Video', '2 characters', 'Normal logo', 'Image'], aed(prices.package2))}
-              ${plan('custom', 'Custom', ['Video', '2 characters', 'Choose your logo and image'], `From ${aed(prices.customBase)}`)}
+              ${plan('package1', 'Essential', ['Personalised video', '2 characters', 'Standard logo'], aed(prices.package1))}
+              ${plan('package2', 'Signature', ['Personalised video', '2 characters', 'Standard logo', 'Digital card'], aed(prices.package2))}
+              ${plan('package3', 'Luxury', ['Personalised video', '2 characters', 'Custom logo design', 'Digital card'], aed(prices.package3))}
+              ${plan('custom', 'Custom', ['Choose your own services'], `From ${aed(Math.min(prices.customBase, prices.image, prices.customLogo))}`)}
             </div>
           </fieldset>
 
-          <fieldset class="glass card">
+          <fieldset class="glass card" data-people>
             <legend>Characters</legend>
             <div class="stepper">
               <button type="button" class="round" data-count="-1" aria-label="Fewer characters">−</button>
@@ -45,11 +48,12 @@ export function order(root) {
           </fieldset>
 
           <fieldset class="glass card" data-custom>
-            <legend>Add-ons</legend>
+            <legend>Services</legend>
             <div class="options">
-              ${[['none', 'No logo', ''], ['normal', 'Normal logo', 'Included'], ['custom', 'Custom logo', `+ ${aed(prices.customLogo)}`]].map(([v, label, cost]) => html`
+              <label class="option"><input type="checkbox" name="video" ${draft.video !== false ? 'checked' : ''}><span>Personalised video</span><em>${aed(prices.customBase)}</em></label>
+              ${[['none', 'No logo', ''], ['normal', 'Standard logo', 'Included with video'], ['custom', 'Custom logo', `+ ${aed(prices.customLogo)}`]].map(([v, label, cost]) => html`
                 <label class="option"><input type="radio" name="logo" value="${v}" ${draft.logo === v ? 'checked' : ''}><span>${label}</span><em>${cost}</em></label>`)}
-              <label class="option"><input type="checkbox" name="image" ${draft.image ? 'checked' : ''}><span>Add an image</span><em>+ ${aed(prices.image)}</em></label>
+              <label class="option"><input type="checkbox" name="image" ${draft.image ? 'checked' : ''}><span>Digital card</span><em>+ ${aed(prices.image)}</em></label>
             </div>
           </fieldset>
 
@@ -61,7 +65,7 @@ export function order(root) {
               <label>Occasion<select name="occasion" required><option value="">Choose one</option>
                 ${occasions.map((o) => html`<option value="${o}" ${draft.occasion === o ? 'selected' : ''}>${o}</option>`)}</select></label>
               <label>Needed by (optional)<input name="neededBy" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${draft.neededBy || ''}"></label>
-              <label class="wide">What should it say and show?<textarea name="brief" rows="5" required maxlength="2000" placeholder="Names, date, place, colours and the story you want.">${draft.brief || ''}</textarea></label>
+              <label class="wide">What should your design say and show?<textarea name="brief" rows="5" required maxlength="2000" placeholder="Names, date, place, colours and the story you want.">${draft.brief || ''}</textarea></label>
               <label class="wide">Photos of the characters or your logo (up to 6)<input name="references" type="file" multiple accept="image/jpeg,image/png,image/webp">${!me && html`<small>Sign in first to attach photos.</small>`}</label>
             </div>
           </fieldset>
@@ -82,20 +86,31 @@ export function order(root) {
   const read = () => {
     const data = new FormData(form);
     return {
-      plan: data.get('plan'), characters, logo: data.get('logo') || 'normal', image: data.has('image'),
+      plan: data.get('plan'), characters, logo: data.get('logo') || 'normal', image: data.has('image'), video: data.has('video'),
       name: data.get('name'), phone: data.get('phone'), occasion: data.get('occasion'),
       neededBy: data.get('neededBy'), brief: data.get('brief'),
     };
   };
 
   const update = () => {
+    // A standard logo comes with a video, so it goes when the video does.
+    const standard = form.querySelector('[name=logo][value=normal]');
+    standard.disabled = !form.elements.video.checked;
+    if (standard.disabled && standard.checked) form.querySelector('[name=logo][value=none]').checked = true;
     const values = read();
     sessionStorage.setItem(DRAFT, JSON.stringify(values));
     form.querySelector('[data-custom]').hidden = values.plan !== 'custom';
+    form.querySelector('[data-people]').hidden = values.plan === 'custom' && !values.video;
     form.querySelector('[name=characters]').value = characters;
-    const price = quote(values, prices);
+    let price;
+    try {
+      price = quote(values, prices);
+    } catch (error) {
+      price = { lines: [{ label: error.message }], total: 0 };
+    }
+    form.querySelector('.calc .btn').disabled = !price.total;
     form.querySelector('[data-lines]').innerHTML = String(html`${price.lines.map((l) =>
-      html`<li><span>${l.label}</span><b>${l.amount ? aed(l.amount) : 'Included'}</b></li>`)}`);
+      html`<li><span>${l.label}</span>${l.amount !== undefined && html`<b>${l.amount ? aed(l.amount) : 'Included'}</b>`}</li>`)}`);
     const total = form.querySelector('[data-total]');
     if (Number(total.dataset.value) !== price.total) {
       countTo(total, price.total, aed);

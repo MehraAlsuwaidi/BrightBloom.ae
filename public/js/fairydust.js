@@ -391,3 +391,155 @@ export function startLetterDust(scene, stage) {
     },
   };
 }
+
+/**
+ * Dust for a whole page, on one canvas laid over the window. It gathers around whatever is marked
+ * `data-dust` (emblems, frames, dividers, buttons), and stays off anything marked `data-clear`.
+ */
+export function startPageDust(page) {
+  if (reducedMotion()) return () => {};
+  const canvas = document.createElement('canvas');
+  canvas.className = 'page-dust';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
+  const ink = canvas.getContext('2d');
+  // Deeper than the dust over the artwork, so it still shows on pale pink.
+  const tones = ['#D9B36C', '#E7C98F', '#FFF5D6', '#E9A8B4'];
+  const crisp = tones.map((c) => sprite(c, false));
+  const star = new Path2D('M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z');
+
+  const fine = matchMedia('(pointer: fine)').matches;
+  const modest = (navigator.hardwareConcurrency || 4) < 4;
+  const small = innerWidth < 768;
+  const budget = small ? 0.4 : modest ? 0.6 : 1;
+  const anchors = [...page.querySelectorAll('[data-dust]')];
+  const keepOff = [...page.querySelectorAll('[data-clear]')];
+  const COUNT = { emblem: 9, frame: 8, divider: 5, cta: 3 };
+
+  /** A spot on or around an element, as fractions of its box. */
+  function spot(kind) {
+    if (kind === 'frame') { // along the sides of the frame, and between the cards
+      return { x: (Math.random() < 0.5 ? 0 : 1) + random(-0.07, 0.07), y: random(0.08, 0.95) };
+    }
+    if (kind === 'divider') return { x: random(0, 1), y: random(-0.6, 1.6) };
+    if (kind === 'cta') return { x: random(-0.06, 1.06), y: random(-0.3, 1.3) };
+    return within({ x: 0.5, y: 0.5, rx: 0.85, ry: 0.62 });
+  }
+
+  const mote = (extra) => ({
+    colour: Math.floor(random(0, tones.length)),
+    star: Math.random() < 0.09,
+    size: random(1, 3),
+    alpha: random(0.3, 0.7),
+    swayX: random(5, 16), swayY: random(5, 14),
+    periodX: random(9, 20), periodY: random(9, 20),
+    phaseX: random(0, 7), phaseY: random(0, 7),
+    blink: random(2.5, 5), offset: random(0, 9),
+    pushX: 0, pushY: 0, hover: 0,
+    ...extra,
+  });
+
+  const motes = anchors.flatMap((el, anchor) => {
+    const kind = el.dataset.dust;
+    const count = Math.round(COUNT[kind] * budget);
+    return Array.from({ length: count }, () => mote({ anchor, home: spot(kind) }));
+  });
+  // A few in the open air, placed in the window itself.
+  for (let i = Math.round(16 * budget); i > 0; i -= 1) motes.push(mote({ anchor: -1, home: { x: random(0, 1), y: random(0.1, 1) }, alpha: random(0.2, 0.45) }));
+  // And some that only show around an emblem or button while it is pointed at.
+  anchors.forEach((el, anchor) => {
+    if (!fine || !['emblem', 'cta'].includes(el.dataset.dust)) return;
+    for (let i = 0; i < 8; i += 1) motes.push(mote({ anchor, home: spot(el.dataset.dust), only: true }));
+  });
+  const hosts = anchors.map((el) => (el.dataset.dust === 'emblem' ? el.closest('.tier-card') : el.dataset.dust === 'cta' ? el : null));
+
+  let width = 0;
+  let height = 0;
+  let frame = 0;
+  let last = 0;
+  let clock = 0;
+  let seen = false;
+  const pointer = { x: 0, y: 0, at: -Infinity };
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    clock += dt;
+    ink.clearRect(0, 0, width, height);
+    const boxes = anchors.map((el) => el.getBoundingClientRect());
+    const words = keepOff.map((el) => el.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < height);
+    const hovered = hosts.map((host) => !!host?.matches(':hover'));
+    const awake = clock - pointer.at < 2;
+
+    for (const m of motes) {
+      if (m.only) {
+        m.hover = approach(m.hover, hovered[m.anchor] ? 1 : 0, 3.5, dt);
+        if (m.hover < 0.03) continue;
+      }
+      const box = m.anchor < 0 ? { left: 0, top: 0, width, height, bottom: height } : boxes[m.anchor];
+      if (box.bottom < -30 || box.top > height + 30) continue;
+      let x = box.left + m.home.x * box.width + m.swayX * Math.sin((clock / m.periodX) * Math.PI * 2 + m.phaseX);
+      let y = box.top + m.home.y * box.height + m.swayY * Math.cos((clock / m.periodY) * Math.PI * 2 + m.phaseY);
+      const dx = x - pointer.x;
+      const dy = y - pointer.y;
+      const apart = Math.hypot(dx, dy) || 1;
+      const shove = awake && apart < 100 ? (1 - apart / 100) ** 2 * 34 : 0;
+      m.pushX = approach(m.pushX, (dx / apart) * shove, shove ? 3 : 1.1, dt);
+      m.pushY = approach(m.pushY, (dy / apart) * shove, shove ? 3 : 1.1, dt);
+      x += m.pushX;
+      y += m.pushY;
+      if (words.some((r) => x > r.left - 4 && x < r.right + 4 && y > r.top - 2 && y < r.bottom + 2)) continue;
+
+      // Each fades in and out in its own time.
+      const through = ((clock + m.offset) % (m.blink + 6)) / m.blink;
+      const twinkle = through < 1 ? Math.sin(through * Math.PI) ** 2 : 0;
+      const breathe = 0.7 + 0.3 * Math.sin(clock / m.blink + m.phaseX);
+      ink.globalAlpha = Math.min(0.75, m.alpha * breathe + twinkle * 0.25) * (m.only ? m.hover : 1);
+      if (m.star) {
+        const size = m.size * (2.4 + twinkle);
+        ink.save();
+        ink.translate(x - size / 2, y - size / 2);
+        ink.scale(size / 24, size / 24);
+        ink.fillStyle = tones[m.colour === 2 ? 0 : m.colour];
+        ink.fill(star);
+        ink.restore();
+      } else {
+        const size = m.size * 3;
+        ink.drawImage(crisp[m.colour], x - size / 2, y - size / 2, size, size);
+      }
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  const run = () => {
+    const wanted = seen && !document.hidden;
+    if (wanted && !frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    if (!wanted && frame) { cancelAnimationFrame(frame); frame = 0; ink.clearRect(0, 0, width, height); }
+  };
+  function size() {
+    width = innerWidth;
+    height = innerHeight;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ink.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+  const move = (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.at = clock; };
+
+  size();
+  if (fine) addEventListener('pointermove', move, { passive: true });
+  addEventListener('resize', size);
+  const watched = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
+  watched.observe(page);
+  document.addEventListener('visibilitychange', run);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    seen = false;
+    watched.disconnect();
+    document.removeEventListener('visibilitychange', run);
+    removeEventListener('pointermove', move);
+    removeEventListener('resize', size);
+    canvas.remove();
+  };
+}

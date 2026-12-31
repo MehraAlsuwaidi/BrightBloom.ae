@@ -236,8 +236,9 @@ async function usersTab(body) {
 
 // ---------- Settings ----------
 const PRICE_LABELS = {
-  package1: 'Package 1', package2: 'Package 2', customBase: 'Custom: video and 2 characters',
-  extraCharacter: 'Each extra character', customLogo: 'Custom logo', image: 'Custom: image',
+  package1: 'Essential package', package2: 'Signature package', package3: 'Luxury package',
+  customBase: 'Own package: video and 2 characters', extraCharacter: 'Each extra character',
+  customLogo: 'Custom logo', image: 'Digital card',
 };
 
 function settingsTab(body) {

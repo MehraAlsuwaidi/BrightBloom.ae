@@ -44,10 +44,12 @@ export function createOrders(db, ziina, uploads) {
 
   async function createCustom(user, body) {
     const { prices } = await db.settings();
+    const video = body.plan !== 'custom' || !(body.video === false || body.video === 'false');
     const selection = {
       plan: body.plan,
-      characters: Number(body.characters),
-      logo: body.logo === 'custom' ? 'custom' : body.logo === 'none' ? 'none' : 'normal',
+      video,
+      characters: video ? Number(body.characters) : undefined,
+      logo: body.logo === 'custom' ? 'custom' : body.logo === 'none' || !video ? 'none' : 'normal',
       image: body.image === true || body.image === 'true',
     };
     let price;
@@ -61,7 +63,7 @@ export function createOrders(db, ziina, uploads) {
     const phone = normalisePhone(body.phone);
     if (!OCCASIONS.includes(body.occasion)) throw new HttpError(400, 'Choose the occasion.');
     const brief = text(body.brief, 2000);
-    if (!brief) throw new HttpError(400, 'Tell us what the video should say and show.');
+    if (!brief) throw new HttpError(400, 'Tell us what your design should say and show.');
     const neededBy = /^\d{4}-\d{2}-\d{2}$/.test(body.neededBy || '') ? body.neededBy : '';
 
     const references = await uploads.claim(user, body.references, 'reference', 6);

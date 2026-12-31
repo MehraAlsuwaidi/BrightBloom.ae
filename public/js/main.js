@@ -1,5 +1,6 @@
 import { html, state, user, api, refreshSite, when, reducedMotion, go } from './core.js';
-import { home, work, shop, faq, contactPage, services } from './pages/home.js';
+import { home, work, shop, faq, contactPage } from './pages/home.js';
+import { services } from './pages/services.js';
 import { order, buy } from './pages/order.js';
 import { login, myOrders, notifications, paymentReturn, demoPay, signOut, downloads, manageAccount } from './pages/account.js';
 import { admin } from './pages/admin.js';

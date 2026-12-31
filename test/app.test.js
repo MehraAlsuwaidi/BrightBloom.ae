@@ -69,11 +69,18 @@ const total = (selection) => quote(selection, DEFAULT_PRICES).total;
 
 test('prices follow the price list', () => {
   assert.equal(total({ plan: 'package1', characters: 2 }), 650);
-  assert.equal(total({ plan: 'package1', characters: 3 }), 800);
+  assert.equal(total({ plan: 'package1', characters: 3 }), 850);
   assert.equal(total({ plan: 'package2', characters: 1 }), 750);
-  assert.equal(total({ plan: 'package2', characters: 4 }), 1050);
+  assert.equal(total({ plan: 'package2', characters: 4 }), 1150);
+  assert.equal(total({ plan: 'package3', characters: 2 }), 950);
   assert.equal(total({ plan: 'custom', characters: 2, logo: 'none' }), 650);
-  assert.equal(total({ plan: 'custom', characters: 3, logo: 'custom', image: true }), 1150);
+  assert.equal(total({ plan: 'custom', characters: 3, logo: 'custom', image: true }), 1250);
+  assert.equal(total({ plan: 'custom', characters: 2, image: true }), 800);
+  assert.equal(total({ plan: 'custom', characters: 2, logo: 'custom', image: true }), 1050);
+  // Without a video there are no characters to charge for.
+  assert.equal(total({ plan: 'custom', video: false, characters: 5, logo: 'custom' }), 250);
+  assert.equal(total({ plan: 'custom', video: false, logo: 'none', image: true }), 150);
+  assert.throws(() => total({ plan: 'custom', video: false, logo: 'none' }));
   // Add-ons only apply to Custom.
   assert.equal(total({ plan: 'package1', characters: 2, logo: 'custom', image: true }), 650);
   assert.throws(() => total({ plan: 'package1', characters: 0 }));
@@ -92,7 +99,7 @@ test('an order goes from request to approval, payment and download', async () =>
   const made = await customer('/api/orders', { method: 'POST', body: request });
   assert.equal(made.status, 201);
   const { id, total: price, status, phone, references } = made.data.order;
-  assert.deepEqual([price, status, phone], [1150, 'pending', '+971501112222']);
+  assert.deepEqual([price, status, phone], [1250, 'pending', '+971501112222']);
 
   assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST' })).status, 409, 'cannot pay before approval');
   assert.equal((await customer('/api/admin/orders')).status, 403);

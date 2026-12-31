@@ -13,7 +13,7 @@ const RESET = 'opacity,transform,transition';
  * Scroll positions are not used: what is on screen when a page opens has not been "scrolled to",
  * and a short page cannot be scrolled at all. Returns a function that stops watching.
  */
-function whenSeen(elements, reveal) {
+export function whenSeen(elements, reveal) {
   const observer = new IntersectionObserver((entries) => {
     const seen = entries.filter((e) => e.isIntersecting).map((e) => e.target);
     seen.forEach((el) => observer.unobserve(el));
