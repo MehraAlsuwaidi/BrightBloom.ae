@@ -151,7 +151,7 @@ export const PHRASES = {
   'Customise your package': 'خصّص باقتك',
   'Your package includes': 'تشمل باقتك',
   'Standard (included)': 'قياسي (مشمول)',
-  'Want to change something? Switch to Custom': 'تريد تغيير شيء؟ انتقل إلى الباقة المخصصة',
+  'Switch to Custom': 'انتقل إلى الباقة المخصصة',
   'Back to services': 'العودة إلى الخدمات',
   'Personalise your design': 'خصّص تصميمك',
   'Delivery date (optional, subject to approval)': 'تاريخ التسليم (اختياري، حسب الموافقة)',

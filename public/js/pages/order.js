@@ -104,7 +104,10 @@ export function order(root) {
           <div class="wiz-main">
             <section class="wiz-step" data-step="1" aria-labelledby="h-step1">
               <div class="panel" data-clear>
-                <h2 id="h-step1" tabindex="-1" data-config-title></h2>
+                <div class="panel-head">
+                  <h2 id="h-step1" tabindex="-1" data-config-title></h2>
+                  <button type="button" class="link" data-customise>Switch to Custom</button>
+                </div>
                 <div class="own" data-own>
                   <fieldset class="picks">
                     <legend class="sr-only">Services</legend>
@@ -121,7 +124,6 @@ export function order(root) {
                 </div>
                 <div data-fixed>
                   <ul class="included" data-included></ul>
-                  <button type="button" class="orb mini" data-customise>Want to change something? Switch to Custom</button>
                 </div>
                 <fieldset class="line-row" data-people>
                   <legend>Number of characters</legend>
@@ -294,6 +296,7 @@ export function order(root) {
     const own = d.plan === 'custom';
     $('[data-own]').hidden = !own;
     $('[data-fixed]').hidden = own;
+    $('[data-customise]').hidden = own;
     $('[data-config-title]').textContent = own ? 'Customise your package' : 'Your package includes';
     $('[data-included]').innerHTML = String(html`${PACKAGES[d.plan].items.map((i) => html`<li>${i}</li>`)}`);
     $('[data-people]').hidden = !choice.video;
