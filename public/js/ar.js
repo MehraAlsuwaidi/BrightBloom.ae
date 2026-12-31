@@ -31,7 +31,7 @@ export const PHRASES = {
   'Essential: video, 2 characters, standard logo': 'الأساسية: فيديو وشخصيتان وشعار قياسي',
   'Signature: video, 2 characters, standard logo, digital card': 'المميزة: فيديو وشخصيتان وشعار قياسي وبطاقة رقمية',
   'Luxury: video, 2 characters, custom logo design, digital card': 'الفاخرة: فيديو وشخصيتان وتصميم شعار خاص وبطاقة رقمية',
-  'Standard digital card': 'بطاقة رقمية قياسية', 'Personalised digital card': 'بطاقة رقمية مخصصة', 'Personalised Digital Card': 'بطاقة رقمية مخصصة', 'Own package: personalised digital card': 'باقتك: بطاقة رقمية مخصصة',
+  'Standard digital card': 'بطاقة رقمية قياسية', 'Personalised digital card': 'بطاقة رقمية مخصصة', 'Custom Digital Card': 'بطاقة رقمية خاصة', 'Own package: custom digital card': 'باقتك: بطاقة رقمية خاصة',
   'Signature: video, 2 characters, standard logo, standard digital card': 'المميزة: فيديو وشخصيتان وشعار قياسي وبطاقة رقمية قياسية',
   'Luxury: video, 2 characters, custom logo design, custom digital card': 'الفاخرة: فيديو وشخصيتان وتصميم شعار خاص وبطاقة رقمية خاصة',
   'Custom digital card': 'بطاقة رقمية خاصة',

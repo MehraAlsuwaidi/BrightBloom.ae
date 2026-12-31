@@ -74,7 +74,7 @@ export function services(root) {
           <fieldset class="picks">
             <legend class="sr-only">Services</legend>
             ${pick('video', 'Personalised Video', prices.customBase, true)}
-            ${pick('image', 'Personalised Digital Card', prices.image, false)}
+            ${pick('image', 'Custom Digital Card', prices.image, false)}
             ${pick('logo', 'Custom Logo', prices.customLogo, false)}
           </fieldset>
           <fieldset class="build-people">
@@ -122,7 +122,7 @@ export function services(root) {
     const extra = values.video ? Math.max(0, characters - INCLUDED_CHARACTERS) * prices.extraCharacter : 0;
     const rows = [
       values.video && ['Personalised Video', prices.customBase],
-      values.image && ['Personalised Digital Card', prices.image],
+      values.image && ['Custom Digital Card', prices.image],
       values.logo === 'custom' && ['Custom Logo', prices.customLogo],
       values.video && ['Additional characters', extra],
     ].filter(Boolean);

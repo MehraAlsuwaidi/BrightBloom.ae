@@ -47,7 +47,7 @@ export function quote(selection, prices) {
   if (plan === 'custom') {
     if (logo === 'custom') add('Custom logo', prices.customLogo);
     else if (logo === 'normal' && video) add('Standard logo', 0);
-    if (image === true) add('Personalised digital card', prices.image);
+    if (image === true) add('Custom digital card', prices.image);
     if (!lines.length) throw new Error('Choose at least one service.');
   }
 
