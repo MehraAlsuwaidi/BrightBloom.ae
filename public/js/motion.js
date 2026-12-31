@@ -55,14 +55,20 @@ function animateStory(story) {
   };
 }
 
+/** A centred heading unfolds: the words rise, the divider opens, the line under it fades in. */
+function unfoldHead(header) {
+  const find = (select) => header.querySelectorAll(select);
+  const head = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true })
+    .from(find('.line > span'), { yPercent: 105, duration: 0.8 })
+    .from(find('.divider'), { scaleX: 0, duration: 0.8 }, '-=0.5')
+    .from(find('p'), { opacity: 0, y: 16, duration: 0.6 }, '-=0.5');
+  return whenSeen([header], () => head.play());
+}
+
 /** Recent Work: the heading unfolds, then the cards arrive from the middle outwards. */
 function animateGallery(section) {
   const find = (select) => section.querySelectorAll(select);
-  const head = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true })
-    .from(find('.gallery-head .line > span'), { yPercent: 105, duration: 0.8 })
-    .from(find('.gallery-head .divider'), { scaleX: 0, duration: 0.8 }, '-=0.5')
-    .from(find('.gallery-head p'), { opacity: 0, y: 16, duration: 0.6 }, '-=0.5');
-  const stops = [whenSeen([section.querySelector('.gallery-head')], () => head.play())];
+  const stops = [unfoldHead(section.querySelector('.gallery-head'))];
 
   const stage = section.querySelector('.flow-stage');
   let arrive;
@@ -134,7 +140,9 @@ export function animatePage(view) {
     const endGallery = showcase ? animateGallery(showcase) : undefined;
     const how = view.querySelector('.how');
     const endHow = how ? animateHow(how) : undefined;
-    const end = () => { endStory?.(); endGallery?.(); endHow?.(); };
+    const premade = view.querySelector('.premade .how-head');
+    const endPremade = premade ? unfoldHead(premade) : undefined;
+    const end = () => { endStory?.(); endGallery?.(); endHow?.(); endPremade?.(); };
 
     const items = gsap.utils.toArray(view.querySelectorAll(REVEAL));
     if (!items.length) return end;

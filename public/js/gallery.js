@@ -29,21 +29,24 @@ function picture({ media: src, title }) {
 }
 
 
-export function gallery() {
+/** The same heading, gallery and controls serve the home page and the Designs page. */
+export function gallery({ title = 'Recent Work', text = 'A glimpse of our latest stories and creations.', level = 2, viewAll = true } = {}) {
   const { works } = state.site;
   // A loop needs a few cards to go round, so a very short portfolio is repeated.
   const count = works.length && Math.max(works.length, Math.ceil(5 / works.length) * works.length);
   return html`
     <section class="section gallery" aria-labelledby="gallery-title">
       <header class="gallery-head">
-        <h2 id="gallery-title"><span class="line"><span>Recent Work</span></span></h2>
-        <div class="divider" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></div>
-        <p>A glimpse of our latest stories and creations.</p>
-        <a class="view-all" href="/work"><span>View all</span> <span class="arrow" aria-hidden="true">→</span></a>
+        ${level === 1
+          ? html`<h1 id="gallery-title"><span class="line"><span>${title}</span></span></h1>`
+          : html`<h2 id="gallery-title"><span class="line"><span>${title}</span></span></h2>`}
+        <div class="divider" aria-hidden="true" data-dust="divider"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></div>
+        <p data-clear>${text}</p>
+        ${viewAll && html`<a class="view-all" href="/work"><span>View all</span> <span class="arrow" aria-hidden="true">→</span></a>`}
       </header>
       ${!count ? html`<p class="empty">New work is coming soon.</p>` : html`
-        <div class="flow" aria-roledescription="carousel" aria-label="Recent work">
-          <div class="flow-stage">
+        <div class="flow" aria-roledescription="carousel" aria-label="${title}">
+          <div class="flow-stage" data-dust="frame">
             ${Array.from({ length: count }, (_, i) => {
               const work = works[i % works.length];
               const video = isVideo(work.media);
@@ -52,7 +55,7 @@ export function gallery() {
                   <span class="work-face">
                     <span class="work-window">${picture(work)}<span class="work-shade"></span></span>
                     <span class="work-info">
-                      <span class="work-title">${work.title}</span>
+                      <span class="work-title" data-clear>${work.title}</span>
                       <span class="work-sparkle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></span>
                       ${work.description && html`<span class="work-sub">${work.description}</span>`}
                       <span class="orb work-badge">${icon(video ? 'play' : 'eye')}</span>

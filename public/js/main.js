@@ -1,5 +1,5 @@
 import { html, state, user, api, refreshSite, when, reducedMotion, go } from './core.js';
-import { home, work, shop, faq, contactPage } from './pages/home.js';
+import { home, work, faq, contactPage } from './pages/home.js';
 import { services } from './pages/services.js';
 import { order, buy } from './pages/order.js';
 import { login, myOrders, notifications, paymentReturn, demoPay, signOut, downloads, manageAccount } from './pages/account.js';
@@ -13,7 +13,7 @@ import { loader } from './loader.js';
 
 const ROUTES = [
   [/^\/$/, home], [/^\/services$/, services], [/^\/downloads$/, downloads], [/^\/account$/, manageAccount],
-  [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
+  [/^\/(work|shop)$/, work], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
   [/^\/order$/, order], [/^\/buy\/(\d+)$/, buy], [/^\/login$/, login], [/^\/orders$/, myOrders],
   [/^\/notifications$/, notifications], [/^\/payment\/return$/, paymentReturn],
   [/^\/demo-pay\/(\w+)$/, demoPay], [/^\/admin(?:\/(\w+))?$/, admin],
@@ -27,8 +27,8 @@ let run = 0;
 // The three menu links, and the pages that belong to each.
 const MENU = [
   ['/', 'Home', /^\/$/],
-  ['/services', 'Services', /^\/(services|order|shop|buy)/],
-  ['/work', 'Portfolio', /^\/work/],
+  ['/services', 'Services', /^\/(services|order)/],
+  ['/work', 'Designs', /^\/(work|shop|buy)/],
 ];
 
 let iconBubble;

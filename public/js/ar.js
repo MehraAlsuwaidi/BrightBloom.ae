@@ -204,6 +204,12 @@ export const PHRASES = {
   'Custom logo sample': 'نموذج الشعار المخصص',
   'Logo sample': 'نموذج الشعار',
 
+  // The Designs page
+  'Designs': 'التصاميم',
+  'Customized Designs': 'تصاميم مخصصة',
+  'Pre-made Designs': 'تصاميم جاهزة',
+  'Filter designs': 'تصفية التصاميم',
+
   // Sign in
   Account: 'الحساب', 'Create your account': 'أنشئ حسابك', 'Welcome back': 'أهلاً بعودتك', 'Gmail address (demo)': 'بريد Gmail (تجريبي)', 'Continue with Google (demo)': 'المتابعة عبر جوجل (تجريبي)',
   'Google sign-in is not set up yet.': 'تسجيل الدخول عبر جوجل غير مفعّل بعد.', 'or use your phone': 'أو استخدم هاتفك', 'Send code': 'أرسل الرمز', '6-digit code': 'رمز من 6 أرقام',

@@ -138,24 +138,6 @@ main:focus { outline: none; }
 .frame { display: block; position: relative; aspect-ratio: 9 / 16; border-radius: 20px; overflow: hidden; border: 1px solid var(--edge); padding: 0; background: var(--blush); }
 .frame img, .frame video { width: 100%; height: 100%; object-fit: cover; }
 
-/* Carousel: cards sit on a shallow arc. */
-.reel { display: grid; gap: 16px; overflow: clip; }
-.reel-stage { --w: clamp(160px, 22vw, 240px); position: relative; height: calc(var(--w) * 16 / 9 + 30px); touch-action: pan-y; }
-.reel-card { position: absolute; left: 50%; top: 8px; width: var(--w); margin-left: calc(var(--w) / -2); cursor: pointer;
-  transform: translateX(calc(var(--o) * 78%)) scale(calc(1 - var(--a) * .11)) rotate(calc(var(--o) * 3deg));
-  z-index: calc(10 - var(--a)); filter: saturate(calc(1 - var(--a) * .16)) brightness(calc(1 + var(--a) * .05));
-  transition: transform .9s var(--ease), filter .9s, opacity .5s; box-shadow: var(--shadow); }
-.reel-card.far { opacity: 0; pointer-events: none; }
-.reel-controls { display: flex; justify-content: center; gap: 10px; }
-
-.grid9 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 44%), 1fr)); gap: 14px; }
-.tile { cursor: zoom-in; text-align: start; transition: transform .35s var(--ease); }
-.tile:hover { transform: translateY(-5px); }
-.badge, .caption { position: absolute; font-size: .78rem; background: rgb(255 255 255 / .82); color: var(--plum); border-radius: 99px; padding: 3px 11px; }
-.badge { top: 10px; right: 10px; }
-.caption { left: 8px; right: 8px; bottom: 8px; border-radius: 12px; padding: 6px 10px; opacity: 0; transition: opacity .3s; }
-.tile:hover .caption, .tile:focus-visible .caption { opacity: 1; }
-
 .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .product { border-radius: 26px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .product .frame { cursor: zoom-in; width: 100%; }
@@ -284,7 +266,7 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 /* ---------- Recent work ---------- */
 .gallery { position: relative; }
 .gallery-head { position: relative; display: grid; justify-items: center; text-align: center; margin-bottom: 14px; padding: 0 8px; }
-.gallery-head h2, .how-head h1, .how-head h2 { font-family: var(--hero); font-weight: 400; font-size: clamp(2.1rem, 4.2vw, 3.3rem); line-height: 1.15; }
+.gallery-head h1, .gallery-head h2, .how-head h1, .how-head h2 { font-family: var(--hero); font-weight: 400; font-size: clamp(2.1rem, 4.2vw, 3.3rem); line-height: 1.15; }
 .gallery-head .divider, .how-head .divider { width: min(370px, 80%); max-width: 370px; margin: 6px auto 8px; }
 .gallery-head p, .how-head p { font-family: var(--hero); color: var(--wine); font-size: clamp(1.02rem, 1.6vw, 1.3rem); }
 .view-all { position: absolute; inset-inline-end: 14px; top: 22px; display: inline-flex; align-items: center; gap: 14px; color: var(--wine); font: 400 1.2rem var(--hero); text-decoration: none; }
@@ -974,3 +956,9 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 .sample-view::backdrop { background: rgb(40 8 20 / .5); }
 .sample-view img { display: block; width: 100%; max-height: calc(100dvh - 150px); object-fit: contain; margin: 10px 0 8px; border-radius: 12px; }
 .sample-view .orb.mini { display: block; margin-inline-start: auto; }
+
+/* ---------- The Designs page ---------- */
+.premade { margin-top: clamp(30px, 5vw, 60px); }
+.premade .how-head { display: grid; justify-items: center; text-align: center; margin-bottom: 14px; padding: 0 8px; }
+.premade .chips { justify-content: center; }
+.premade .product[hidden] { display: none; }

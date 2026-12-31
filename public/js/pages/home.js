@@ -1,127 +1,14 @@
-import { html, state, media, aed, lightbox, reducedMotion, isVideo } from '../core.js';
+import { html, state, media, aed, lightbox, isVideo } from '../core.js';
 import { gallery, startGallery, SPARKLE } from '../gallery.js';
-import { startFairydust } from '../fairydust.js';
+import { startFairydust, startPageDust } from '../fairydust.js';
 import { faqLetter, startFaq } from '../letter.js';
-
-/** Timer for the carousel: autoplay, pause button, pause while touched or off screen. */
-function autoplay(region, button, step, ms) {
-  let playing = !reducedMotion();
-  let held = false;
-  let visible = true;
-  const draw = () => {
-    button.textContent = playing ? '❚❚' : '▶';
-    button.setAttribute('aria-label', playing ? 'Pause slideshow' : 'Play slideshow');
-  };
-  const timer = setInterval(() => { if (playing && !held && visible && !document.hidden) step(1); }, ms);
-  const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
-  observer.observe(region);
-  button.addEventListener('click', () => { playing = !playing; draw(); });
-  region.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') held = true; });
-  region.addEventListener('pointerleave', () => { held = false; });
-  draw();
-  return { stop: () => { clearInterval(timer); observer.disconnect(); }, isPlaying: () => playing };
-}
-
-function swipe(el, step) {
-  let start = null;
-  el.addEventListener('pointerdown', (e) => { start = e.clientX; });
-  el.addEventListener('pointerup', (e) => {
-    if (start !== null && Math.abs(e.clientX - start) > 40) step(e.clientX < start ? 1 : -1);
-    start = null;
-  });
-}
-
-const playOnly = (cards, active) => cards.forEach((card, i) => {
-  const video = card.querySelector('video');
-  if (!video) return;
-  if (i === active && !reducedMotion()) video.play().catch(() => {});
-  else video.pause();
-});
-
-// ---------- Work carousel ----------
-function carousel() {
-  const works = state.site.works;
-  if (!works.length) return html`<p class="empty">New work is coming soon.</p>`;
-  return html`
-    <div class="reel" aria-roledescription="carousel" aria-label="Recent work">
-      <div class="reel-stage">
-        ${works.map((w, i) => html`<button class="reel-card frame" data-i="${i}" aria-label="Open ${w.title}">${media(w.media, w.title)}</button>`)}
-      </div>
-      <div class="reel-controls">
-        <button class="round" data-step="-1" aria-label="Previous">‹</button>
-        <button class="round" data-reel-play></button>
-        <button class="round" data-step="1" aria-label="Next">›</button>
-      </div>
-    </div>`;
-}
-
-function startReel(root) {
-  const reel = root.querySelector('.reel');
-  if (!reel) return () => {};
-  const works = state.site.works;
-  const cards = [...reel.querySelectorAll('.reel-card')];
-  let at = 0;
-  const show = (i) => {
-    at = (i + cards.length) % cards.length;
-    cards.forEach((card, n) => {
-      let offset = (n - at + cards.length) % cards.length;
-      if (offset > cards.length / 2) offset -= cards.length;
-      card.style.setProperty('--o', offset);
-      card.style.setProperty('--a', Math.abs(offset));
-      card.classList.toggle('far', Math.abs(offset) > 3);
-      card.tabIndex = offset === 0 ? 0 : -1;
-    });
-    playOnly(cards, at);
-  };
-  const step = (d) => show(at + d);
-  show(0);
-  cards.forEach((card, n) => card.addEventListener('click', () => {
-    if (n === at) lightbox(works[n].media, works[n].title);
-    else show(n);
-  }));
-  reel.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.step))));
-  swipe(reel.querySelector('.reel-stage'), step);
-  return autoplay(reel, reel.querySelector('[data-reel-play]'), step, 3200).stop;
-}
-
-// ---------- Sections used on the home page and on their own pages ----------
-function workGrid() {
-  return html`
-    <div class="chips" role="group" aria-label="Filter work">
-      ${[['all', 'All'], ['video', 'Videos'], ['image', 'Images']].map(([key, label]) =>
-        html`<button class="chip" data-filter="${key}" aria-pressed="${key === 'all'}">${label}</button>`)}
-    </div>
-    <div class="grid9">
-      ${state.site.works.map((w, i) => html`
-        <button class="tile frame" data-work="${i}" data-kind="${isVideo(w.media) ? 'video' : 'image'}">
-          ${media(w.media, w.title)}
-          ${isVideo(w.media) && html`<span class="badge">Video</span>`}
-          <span class="caption">${w.title}</span>
-        </button>`)}
-    </div>`;
-}
-
-function startGrid(root) {
-  root.querySelectorAll('[data-work]').forEach((tile) => {
-    const work = state.site.works[tile.dataset.work];
-    tile.addEventListener('click', () => lightbox(work.media, work.title));
-    tile.addEventListener('pointerenter', () => tile.querySelector('video')?.play().catch(() => {}));
-    tile.addEventListener('pointerleave', () => tile.querySelector('video')?.pause());
-  });
-  root.querySelectorAll('[data-filter]').forEach((chip) => chip.addEventListener('click', () => {
-    root.querySelectorAll('[data-filter]').forEach((c) => c.setAttribute('aria-pressed', c === chip));
-    root.querySelectorAll('[data-work]').forEach((t) => {
-      t.hidden = chip.dataset.filter !== 'all' && t.dataset.kind !== chip.dataset.filter;
-    });
-  }));
-}
 
 function products() {
   const list = state.site.products;
   if (!list.length) return html`<p class="empty">Ready-made designs are coming soon. You can order a custom one now.</p>`;
   return html`<div class="products">
     ${list.map((p) => html`
-      <article class="product glass">
+      <article class="product glass" data-kind="${isVideo(p.media) ? 'video' : 'image'}">
         <button class="frame" data-preview="${p.id}" aria-label="Preview ${p.title}">${media(p.media, p.title)}</button>
         <h3>${p.title}</h3>
         <p>${p.description}</p>
@@ -134,6 +21,12 @@ function startProducts(root) {
   root.querySelectorAll('[data-preview]').forEach((button) => button.addEventListener('click', () => {
     const p = state.site.products.find((x) => x.id === Number(button.dataset.preview));
     lightbox(p.media, p.title);
+  }));
+  root.querySelectorAll('[data-filter]').forEach((chip) => chip.addEventListener('click', () => {
+    root.querySelectorAll('[data-filter]').forEach((c) => c.setAttribute('aria-pressed', c === chip));
+    root.querySelectorAll('.product').forEach((card) => {
+      card.hidden = chip.dataset.filter !== 'all' && card.dataset.kind !== chip.dataset.filter;
+    });
   }));
 }
 
@@ -271,20 +164,29 @@ export function home(root) {
   return () => { endGallery(); endDust(); endFaq(); };
 }
 
+/** The Designs page: made-to-order pieces in the gallery, then the finished designs for sale. */
 export function work(root) {
   root.innerHTML = String(html`
-    <section class="section"><h1>Portfolio</h1><p class="lead">Vertical 9:16 videos and images. Tap one to see it full size.</p>
-      ${carousel()}${workGrid()}</section>`);
-  startGrid(root);
-  return startReel(root);
-}
-
-export function shop(root) {
-  root.innerHTML = String(html`
-    <section class="section"><h1>Ready-made designs</h1>
-      <p class="lead">Buy a finished design and add your names. Need your own characters? <a href="/order">Order a custom one</a>.</p>
-      ${products()}</section>`);
+    <div class="designs">
+      ${gallery({ title: 'Customized Designs', text: 'Vertical 9:16 videos and images. Tap one to see it full size.', level: 1, viewAll: false })}
+      <section class="section premade" aria-labelledby="premade-title">
+        <header class="how-head">
+          <h2 id="premade-title"><span class="line"><span>Pre-made Designs</span></span></h2>
+          <div class="divider" aria-hidden="true" data-dust="divider">${sparkle}</div>
+          <p data-clear>Buy a finished design and add your names. Need your own characters? <a href="/order">Order a custom one</a>.</p>
+        </header>
+        ${state.site.products.length > 0 && html`
+          <div class="chips" role="group" aria-label="Filter designs">
+            ${[['all', 'All'], ['video', 'Videos'], ['image', 'Images']].map(([key, label]) =>
+              html`<button class="chip" data-filter="${key}" aria-pressed="${key === 'all'}">${label}</button>`)}
+          </div>`}
+        ${products()}
+      </section>
+    </div>`);
   startProducts(root);
+  const endGallery = startGallery(root);
+  const endDust = startPageDust(root.querySelector('.designs'), { rich: 1.5 });
+  return () => { endGallery(); endDust(); };
 }
 
 export function faq(root) {
