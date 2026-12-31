@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadConfig, verificationCode } from '../server/config.js';
 import { createApp } from '../server/app.js';
+import { openDb } from '../server/db.js';
+import { createClient } from '@libsql/client';
+import { pathToFileURL } from 'node:url';
 import { quote, DEFAULT_PRICES } from '../public/js/pricing.js';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-test-'));
@@ -167,4 +170,20 @@ test('the Google verification value works as a bare code or a whole tag', () => 
   assert.equal(verificationCode(code), code);
   assert.equal(verificationCode(`<meta name="google-site-verification" content="${code}" />`), code);
   assert.equal(verificationCode('"><script>alert(1)</script>'), '');
+});
+
+test('an older database gains the portfolio description column and keeps its work', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-old-'));
+  const old = createClient({ url: pathToFileURL(path.join(dir, 'brightbloom.db')).href });
+  await old.executeMultiple(`CREATE TABLE works (id INTEGER PRIMARY KEY, title TEXT NOT NULL, media TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO works (title, media) VALUES ('Already there', '/assets/samples/eid.mp4');`);
+  old.close();
+  const upgraded = openDb(loadConfig(testConfig(dir)));
+  await upgraded.ready();
+  await upgraded.ready();
+  const work = await upgraded.get('SELECT title, description FROM works WHERE title = ?', 'Already there');
+  assert.deepEqual(work, { title: 'Already there', description: '' });
+  upgraded.close();
+  fs.rmSync(dir, { recursive: true, force: true });
 });

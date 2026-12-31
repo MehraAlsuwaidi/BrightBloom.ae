@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS slides (
   id INTEGER PRIMARY KEY, word TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '', media TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS works (
-  id INTEGER PRIMARY KEY, title TEXT NOT NULL, media TEXT NOT NULL,
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, media TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS products (
   id INTEGER PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL,
@@ -49,6 +49,19 @@ CREATE TABLE IF NOT EXISTS notifications (
   title TEXT NOT NULL, body TEXT NOT NULL, link TEXT NOT NULL DEFAULT '/notifications',
   read INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
 `;
+
+// Columns added after sites were already running. "CREATE TABLE IF NOT EXISTS" leaves old tables as they are.
+const ADDED = [['works', 'description', "TEXT NOT NULL DEFAULT ''"]];
+
+async function addColumns(client) {
+  for (const [table, column, type] of ADDED) {
+    try {
+      await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    } catch (error) {
+      if (!/duplicate column/i.test(error.message)) throw error;
+    }
+  }
+}
 
 export const DEFAULT_SETTINGS = {
   prices: DEFAULT_PRICES,
@@ -107,6 +120,7 @@ export function openDb(config) {
     ready() {
       starting ||= (async () => {
         await connect().executeMultiple(SCHEMA);
+        await addColumns(connect());
         await seed(connect());
       })().catch((error) => { starting = null; throw error; });
       return starting;

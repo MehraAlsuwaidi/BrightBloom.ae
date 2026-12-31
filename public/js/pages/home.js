@@ -1,4 +1,5 @@
 import { html, state, media, aed, lightbox, reducedMotion, isVideo } from '../core.js';
+import { gallery, startGallery, SPARKLE } from '../gallery.js';
 
 /** Timer for the carousel: autoplay, pause button, pause while touched or off screen. */
 function autoplay(region, button, step, ms) {
@@ -183,7 +184,6 @@ function contact() {
 }
 
 // ---------- The storybook section at the top: About, then what we do ----------
-const SPARKLE = 'M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z';
 const lineIcon = (path) => html`<svg class="offer-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 
 const OFFERS = [
@@ -254,10 +254,7 @@ const all = (...fns) => () => fns.forEach((fn) => fn && fn());
 export function home(root) {
   root.innerHTML = String(html`
     ${story()}
-    <section class="section">
-      <div class="section-head"><h2>Recent work</h2><a href="/work">View all</a></div>
-      ${carousel()}
-    </section>
+    ${gallery()}
     ${bento()}
     <section class="section">
       <div class="section-head"><h2>Ready-made designs</h2><a href="/shop">View all</a></div>
@@ -270,7 +267,7 @@ export function home(root) {
     ${contact()}`);
   startProducts(root);
   startStory(root);
-  return startReel(root);
+  return startGallery(root);
 }
 
 export function work(root) {

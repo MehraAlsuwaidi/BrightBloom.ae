@@ -26,6 +26,10 @@ export const PHRASES = {
   'We approve it': 'نوافق عليه', 'You get a notification.': 'يصلك إشعار.', 'Pay and download': 'ادفع ونزّل', 'Pay with Ziina, then save your files.': 'ادفع عبر زينة ثم احفظ ملفاتك.',
   'Tell us your idea': 'أخبرنا بفكرتك', 'Ask about a date, a design or a price. We reply on WhatsApp.': 'اسأل عن موعد أو تصميم أو سعر. نرد عبر واتساب.',
 
+  // Recent Work
+  'Recent Work': 'أحدث أعمالنا', 'A glimpse of our latest creations.': 'لمحة من أحدث إبداعاتنا.', 'View All': 'عرض الكل',
+  'Vertical video': 'فيديو عمودي', 'Vertical image': 'صورة عمودية', 'Short description (optional)': 'وصف قصير (اختياري)',
+
   // The storybook section at the top of the home page
   'Turning Your Special Moments': 'نحوّل لحظاتكم المميزة', into: 'إلى', 'Beautiful Stories.': 'قصص جميلة.',
   'At BrightBloom, we bring life’s most precious moments to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations.': 'في برايت بلوم نحيي أغلى لحظات الحياة برسوم متحركة مخصصة ورسومات مصممة خصيصاً ودعوات رقمية متقنة.',

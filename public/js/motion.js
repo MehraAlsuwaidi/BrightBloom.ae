@@ -52,15 +52,47 @@ function animateStory(story) {
   };
 }
 
+/** Recent Work: the heading unfolds, then the cards arrive from the middle outwards. */
+function animateGallery(section) {
+  const find = (select) => section.querySelectorAll(select);
+  const head = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true })
+    .from(find('.gallery-head .divider'), { scaleX: 0, duration: 0.8 })
+    .from(find('.gallery-head .line > span'), { yPercent: 105, duration: 0.8 }, '-=0.5')
+    .from(find('.gallery-head p'), { opacity: 0, y: 16, duration: 0.6 }, '-=0.5');
+  const stops = [whenSeen([section.querySelector('.gallery-head')], () => head.play())];
+
+  const stage = section.querySelector('.flow-stage');
+  let arrive;
+  if (stage) {
+    const first = stage.querySelector('.is-active');
+    const all = gsap.utils.toArray(stage.children);
+    const away = (card) => { const d = Math.abs(all.indexOf(card) - all.indexOf(first)); return Math.min(d, all.length - d); };
+    const faces = [...all].sort((a, b) => away(a) - away(b)).map((card) => card.firstElementChild);
+    gsap.set(faces, { transition: 'none' });
+    arrive = gsap.from(faces, { opacity: 0, y: 48, duration: 0.8, ease: 'power3.out', stagger: 0.08, clearProps: RESET, paused: true });
+    stops.push(whenSeen([stage], () => arrive.play()));
+  }
+
+  const showAll = () => { head.progress(1); arrive?.progress(1); };
+  section.addEventListener('focusin', showAll);
+  return () => {
+    stops.forEach((stop) => stop());
+    section.removeEventListener('focusin', showAll);
+  };
+}
+
 /** Animate a freshly drawn page. Returns a function that undoes it all. */
 export function animatePage(view) {
   const mm = gsap.matchMedia();
   mm.add(CALM, () => {
     const story = view.querySelector('.story');
     const endStory = story ? animateStory(story) : undefined;
+    const showcase = view.querySelector('.gallery');
+    const endGallery = showcase ? animateGallery(showcase) : undefined;
+    const end = () => { endStory?.(); endGallery?.(); };
 
     const items = gsap.utils.toArray(view.querySelectorAll(REVEAL));
-    if (!items.length) return endStory;
+    if (!items.length) return end;
     // Opacity rather than visibility, so keyboard users can still reach what has not appeared yet.
     gsap.set(items, { opacity: 0, y: 32, transition: 'none' });
     const show = (batch) => gsap.to(batch, {
@@ -77,7 +109,7 @@ export function animatePage(view) {
     view.addEventListener('click', onClick);
     view.addEventListener('focusin', showAll, { once: true });
     return () => {
-      endStory?.();
+      end();
       stop();
       view.removeEventListener('click', onClick);
       view.removeEventListener('focusin', showAll);

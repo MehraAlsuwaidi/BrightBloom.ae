@@ -94,7 +94,7 @@ export function createApp(config) {
     const [{ prices, whatsapp, instagram }, slides, works, products, faqs] = await Promise.all([
       db.settings(),
       db.all('SELECT id, word, subtitle, media FROM slides WHERE active = 1 ORDER BY sort, id'),
-      db.all('SELECT id, title, media FROM works WHERE active = 1 ORDER BY sort, id'),
+      db.all('SELECT id, title, description, media FROM works WHERE active = 1 ORDER BY sort, id'),
       db.all('SELECT id, title, description, price, media FROM products WHERE active = 1 ORDER BY sort, id'),
       db.all('SELECT id, question, answer FROM faqs WHERE active = 1 ORDER BY sort, id'),
     ]);

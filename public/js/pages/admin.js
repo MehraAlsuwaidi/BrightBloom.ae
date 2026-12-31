@@ -116,7 +116,7 @@ async function ordersTab(body) {
 
 // ---------- Portfolio, products, FAQs ----------
 const FORMS = {
-  works: { one: 'work', media: true, fields: [['title', 'Title', 'input', 120]] },
+  works: { one: 'work', media: true, fields: [['title', 'Title', 'input', 120], ['description', 'Short description (optional)', 'textarea', 200]] },
   products: { one: 'product', media: true, price: true, fields: [['title', 'Name', 'input', 120], ['description', 'Description', 'textarea', 500]] },
   faqs: { one: 'question', fields: [['question', 'Question', 'input', 200], ['answer', 'Answer', 'textarea', 2000]] },
 };

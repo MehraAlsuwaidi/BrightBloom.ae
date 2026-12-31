@@ -83,6 +83,14 @@ export function glideTo(target) {
   for (const type of ['wheel', 'touchstart']) addEventListener(type, () => tween.kill(), { once: true, passive: true });
 }
 
+/** How far down the page the visitor is, and a way to put them back there. */
+export const scrollPosition = () => (smoother ? smoother.scrollTop() : scrollY);
+export function restoreScroll(y) {
+  if (Math.abs(scrollPosition() - y) < 1) return;
+  if (smoother) smoother.scrollTop(y);
+  else scrollTo({ top: y, behavior: 'instant' });
+}
+
 /** Stop the page moving while a popup is open. */
 export function holdScroll(held) {
   smoother?.paused(held);
