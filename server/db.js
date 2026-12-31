@@ -65,7 +65,7 @@ async function addColumns(client) {
 
 export const DEFAULT_SETTINGS = {
   prices: DEFAULT_PRICES,
-  whatsapp: '971500000000',
+  whatsapp: '971527719930',
   instagram: 'https://www.instagram.com/brightbloom.ae/',
 };
 
@@ -110,6 +110,8 @@ export function openDb(config) {
     async settings() {
       const out = { ...DEFAULT_SETTINGS };
       for (const row of await db.all('SELECT key, value FROM settings')) out[row.key] = JSON.parse(row.value);
+      // The stand-in number from before launch may have been saved along with other settings.
+      if (out.whatsapp === '971500000000') out.whatsapp = DEFAULT_SETTINGS.whatsapp;
       return out;
     },
     async setSetting(key, value) {

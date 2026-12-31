@@ -257,7 +257,7 @@ export function createApp(config) {
     const { whatsapp, instagram } = await db.ready().then(() => db.settings()).catch(() => DEFAULT_SETTINGS);
     const links = [
       config.contactEmail && `email <a href="mailto:${config.contactEmail}">${config.contactEmail}</a>`,
-      whatsapp !== DEFAULT_SETTINGS.whatsapp && `<a href="https://wa.me/${encodeURIComponent(whatsapp)}">WhatsApp</a>`,
+      `<a href="https://wa.me/${encodeURIComponent(whatsapp)}">WhatsApp</a>`,
       `<a href="${encodeURI(instagram)}">Instagram</a>`,
     ].filter(Boolean);
     res.type('html').send(PRIVACY.replace('<!--contact-->', `Reach BrightBloom by ${links.join(' or ')}.`));
