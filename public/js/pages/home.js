@@ -256,16 +256,11 @@ export function home(root) {
     ${story()}
     ${gallery()}
     ${bento()}
-    <section class="section">
-      <div class="section-head"><h2>Ready-made designs</h2><a href="/shop">View all</a></div>
-      ${products()}
-    </section>
     <section class="section narrow">
       <div class="section-head"><h2>Questions people ask</h2></div>
       ${faqList()}
     </section>
     ${contact()}`);
-  startProducts(root);
   startStory(root);
   const endGallery = startGallery(root);
   const endDust = startFairydust(root);
