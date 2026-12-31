@@ -299,61 +299,68 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 .ico-play { fill: currentColor; }
 
 /* ---------- Recent work ---------- */
-.gallery { position: relative; isolation: isolate; }
-/* A soft glow behind the cards, with no edges, so the section runs on from the one above. */
-.gallery::before { content: ''; position: absolute; inset: 0 calc(-1 * var(--shell-pad)) -20px; z-index: -1; pointer-events: none;
-  background: radial-gradient(60% 46% at 50% 52%, rgb(240 192 196 / .5), transparent 72%); }
-.gallery-head { position: relative; display: grid; justify-items: center; text-align: center; margin-bottom: 22px; padding: 0 8px; }
-.gallery-head .divider { width: min(380px, 80%); max-width: 380px; margin: 0 auto 8px; }
-.gallery-head h2 { font-family: var(--hero); font-weight: 600; font-size: clamp(2.1rem, 4.4vw, 3.5rem); line-height: 1.12; }
-.gallery-head p { color: var(--wine); font-size: clamp(1rem, 1.5vw, 1.2rem); }
-.view-all { position: absolute; inset-inline-end: 8px; top: 26px; width: auto; height: 52px; padding: 0 28px; gap: 16px; }
-[dir="rtl"] .view-all .arrow, [dir="rtl"] .flow-arrow .ico { transform: scaleX(-1); }
+.gallery { position: relative; }
+.gallery-head { position: relative; display: grid; justify-items: center; text-align: center; margin-bottom: 14px; padding: 0 8px; }
+.gallery-head h2 { font-family: var(--hero); font-weight: 400; font-size: clamp(2.1rem, 4.2vw, 3.3rem); line-height: 1.15; }
+.gallery-head .divider { width: min(370px, 80%); max-width: 370px; margin: 6px auto 8px; }
+.gallery-head p { font-family: var(--hero); color: var(--wine); font-size: clamp(1.02rem, 1.6vw, 1.3rem); }
+.view-all { position: absolute; inset-inline-end: 14px; top: 22px; display: inline-flex; align-items: center; gap: 14px; color: var(--wine); font: 400 1.2rem var(--hero); text-decoration: none; }
+.view-all > span:first-child { border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+.view-all .arrow { transition: transform .3s var(--ease); }
+.view-all:hover .arrow { transform: translateX(4px); }
+[dir="rtl"] .view-all .arrow, [dir="rtl"] .flow .ico-previous, [dir="rtl"] .flow .ico-next { transform: scaleX(-1); }
 
 .flow { position: relative; }
-.flow-stage { --w: 220px; position: relative; height: calc(var(--w) * 16 / 9 * 1.05 + 56px); perspective: 1600px; overflow-x: clip; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.flow-stage { --w: 240px; position: relative; height: calc(var(--w) * 16 / 9 + 34px); overflow-x: clip; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .flow-stage.is-dragging { cursor: grabbing; }
-.work { position: absolute; left: 50%; top: 24px; width: var(--w); aspect-ratio: 9 / 16; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; outline: none; }
-.work-face { position: absolute; inset: 0; display: block; border-radius: 22px; overflow: hidden; background: var(--blush); border: 1px solid #fbeee0; filter: blur(var(--soft, 0px));
-  box-shadow: 0 24px 40px -26px rgb(58 12 29 / .6);
-  transition: transform .5s var(--ease), filter .45s var(--ease), opacity .45s var(--ease), box-shadow .45s var(--ease); }
-.work-face img, .work-face video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
-.work-face::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .45s;
-  box-shadow: inset 0 0 0 1.5px #f3dcc0, inset 0 0 24px rgb(243 220 192 / .4); }
-/* The middle card wears a champagne rim and glow. */
-.work.is-active .work-face { border-color: #f7e2c4; box-shadow: 0 0 0 2px #f7e2c4, 0 0 30px 2px rgb(255 221 182 / .85), 0 30px 46px -26px rgb(58 12 29 / .65); }
-.work.is-active .work-face::after { opacity: .7; }
-.work:focus-visible .work-face { outline: 3px solid var(--rose); outline-offset: 3px; }
-.work-info { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 20px; opacity: 0; transition: opacity .4s var(--ease);
-  background: linear-gradient(transparent, rgb(98 28 51 / .28)); }
-.work-badge { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; border: 1px solid rgb(255 255 255 / .8); background: rgb(98 28 51 / .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  transform: translateY(14px); opacity: 0; transition: transform .5s var(--ease), opacity .5s var(--ease); }
-.work-badge .ico { width: 20px; height: 20px; }
+.work { position: absolute; left: 50%; top: 10px; width: var(--w); aspect-ratio: 9 / 16; padding: 0; border: 0; background: none; cursor: pointer; color: #fff6ea; outline: none; }
+/* A small shadow where each card rests; nothing behind it. */
+.work::after { content: ''; position: absolute; z-index: -1; left: 14%; right: 14%; bottom: -2.4%; height: 4.5%; background: radial-gradient(closest-side, rgb(58 12 29 / .26), transparent); pointer-events: none; }
+.work-face { position: absolute; inset: 0; display: block; filter: blur(var(--soft, 0px)); transition: filter .3s var(--ease), opacity .3s var(--ease), transform .3s var(--ease); }
+/* The picture is cut to the inside of the frame, taken from the frame file itself. */
+.work-window { position: absolute; inset: 0; display: block;
+  -webkit-mask: url(/assets/frame/opening.png) center / 100% 100% no-repeat; mask: url(/assets/frame/opening.png) center / 100% 100% no-repeat; }
+.work-window > img, .work-window > video { position: absolute; left: 8.6%; top: 6.3%; width: 82.8%; height: 91.3%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+.work-shade { position: absolute; inset: 0; opacity: 0; transition: opacity .35s var(--ease);
+  background: linear-gradient(transparent 40%, rgb(168 92 112 / .8) 57%, rgb(120 50 70 / .95) 68%, rgb(98 34 54 / .98) 82%, rgb(92 30 50 / .98)); }
+.work-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.work:focus-visible .work-frame { filter: drop-shadow(0 0 2px var(--wine)) drop-shadow(0 0 2px var(--wine)); }
 
-/* The card being looked at: its play or preview icon, a champagne edge, and the others stepping back. */
-.work.is-focus { z-index: 200 !important; opacity: 1 !important; }
-.work.is-focus .work-face { filter: none; }
-.is-focusing .work:not(.is-focus) .work-face { filter: blur(2.5px); opacity: .72; }
-.work.is-focus .work-face { transform: scale(1.04); box-shadow: 0 34px 50px -24px rgb(58 12 29 / .7); }
-.work.is-focus .work-face::after, .work.is-focus .work-info, .work.is-focus .work-badge { opacity: 1; }
-.work.is-focus .work-badge { transform: none; }
-/* Touch screens have no hover, so the middle card shows its icon. */
-@media (hover: none) {
-  .work.is-active .work-face::after, .work.is-active .work-info, .work.is-active .work-badge { opacity: 1; }
-  .work.is-active .work-badge { transform: none; }
+/* Words sit low in the frame, clear of faces. Their size follows the card's. */
+.work-info { position: absolute; left: 12%; right: 12%; bottom: 7.5%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--w) * .018); }
+.work-info > * { opacity: 0; transform: translateY(12px); transition: opacity .42s var(--ease), transform .42s var(--ease); }
+.work-title { font: 400 clamp(.95rem, calc(var(--w) * .082), 1.6rem) / 1.18 var(--hero); text-wrap: balance; }
+.work-sparkle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 74%; }
+.work-sparkle::before, .work-sparkle::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to var(--to, right), transparent, rgb(255 246 234 / .7)); }
+.work-sparkle::after { --to: left; }
+.work-sparkle svg { width: 9px; height: 9px; }
+.work-sub { font-size: clamp(.72rem, calc(var(--w) * .048), .95rem); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.work-badge.orb { width: clamp(34px, calc(var(--w) * .16), 50px); height: clamp(34px, calc(var(--w) * .16), 50px); margin-top: calc(var(--w) * .02); }
+
+/* The middle card, and any card being looked at, shows its words. */
+.work.is-active .work-shade, .work.is-focus .work-shade { opacity: 1; }
+.work.is-active .work-info > *, .work.is-focus .work-info > * { opacity: 1; transform: none; }
+.work.is-active .work-title, .work.is-focus .work-title { transition-delay: .05s; }
+.work.is-active .work-sub, .work.is-focus .work-sub { transition-delay: .1s; }
+.work.is-active .work-badge, .work.is-focus .work-badge { transition-delay: .15s; }
+.is-focusing .work:not(.is-focus, .is-active) .work-face { filter: blur(calc(var(--soft, 0px) + 1px)); opacity: .85; }
+.work.is-focus:not(.is-active) { opacity: 1 !important; }
+.work.is-focus .work-face { filter: none; transform: scale(1.02); }
+.work.is-active .work-face { filter: none; }
+
+.flow-arrow { position: absolute; top: calc(50% - 74px); z-index: 210; }
+.flow-arrow.previous { inset-inline-start: 6px; }
+.flow-arrow.next { inset-inline-end: 6px; }
+.flow-controls { display: flex; justify-content: center; align-items: center; gap: 20px; margin-top: 4px; }
+.flow-controls .orb { width: 56px; height: 56px; }
+.flow-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 12px; }
+.dot { width: 26px; height: 24px; display: grid; place-items: center; border: 0; padding: 0; background: none; }
+.dot::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: rgb(98 28 51 / .2); transition: background .35s, transform .35s var(--ease); }
+.dot[aria-current=true]::before { background: var(--wine); transform: scale(1.1); }
+.flow-count { text-align: center; margin-top: 12px; font-size: .85rem; color: var(--muted); }
+@media (max-width: 1279px) {
+  .flow-arrow { display: none; }
 }
-
-.flow-arrow { position: absolute; top: calc(50% - 46px); z-index: 210; }
-.flow-arrow.previous { inset-inline-start: 0; }
-.flow-arrow.next { inset-inline-end: 0; }
-.flow-controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; }
-.flow-controls .orb { width: 58px; height: 58px; }
-.flow-dots { display: flex; justify-content: center; gap: 2px; }
-.dot { width: 24px; height: 24px; display: grid; place-items: center; border: 0; padding: 0; background: none; }
-.dot::before { content: ''; width: 8px; height: 8px; border-radius: 99px; background: rgb(98 28 51 / .25); transition: width .35s var(--ease), background .35s; }
-.dot[aria-current=true] { width: 36px; }
-.dot[aria-current=true]::before { width: 24px; background: var(--wine); }
-.flow-count { font-size: .85rem; color: var(--muted); }
 
 /* ---------- Preview window ---------- */
 html.locked { overflow: hidden; }
@@ -375,15 +382,16 @@ html.locked { overflow: hidden; }
   .preview-card { flex-direction: column; align-items: center; gap: 12px; }
   .preview .frame { height: min(66vh, 150vw); height: min(66dvh, 150vw); }
   .preview-text { width: auto; max-width: min(84vw, 360px); text-align: center; padding: 0 0 4px; }
-  .view-all { position: static; margin-top: 14px; height: 44px; padding: 0 22px; }
+}
+@media (max-width: 767px) {
+  .view-all { position: static; margin-top: 10px; font-size: 1.05rem; }
+  .flow-controls { gap: 14px; }
+  .flow-controls .orb { width: 46px; height: 46px; }
   .dot { width: 20px; }
-  .dot[aria-current=true] { width: 28px; }
-  .dot[aria-current=true]::before { width: 18px; }
-  .flow-controls { gap: 4px 8px; }
-  .flow-arrow { width: 40px; height: 40px; }
+  .dot::before { width: 8px; height: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb, .work-face, .work-info, .work-badge, .dot::before { transition: none !important; }
+  .orb, .work-face, .work-shade, .work-info > *, .view-all .arrow, .dot::before { transition: none !important; }
 }
 
 /* ---------- Forms ---------- */

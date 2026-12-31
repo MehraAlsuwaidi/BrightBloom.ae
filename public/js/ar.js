@@ -27,7 +27,7 @@ export const PHRASES = {
   'Tell us your idea': 'أخبرنا بفكرتك', 'Ask about a date, a design or a price. We reply on WhatsApp.': 'اسأل عن موعد أو تصميم أو سعر. نرد عبر واتساب.',
 
   // Recent Work
-  'Recent Work': 'أحدث أعمالنا', 'A glimpse of our latest creations.': 'لمحة من أحدث إبداعاتنا.', 'View All': 'عرض الكل',
+  'Recent Work': 'أحدث أعمالنا', 'A glimpse of our latest stories and creations.': 'لمحة من أحدث قصصنا وإبداعاتنا.', 'View All': 'عرض الكل',
   'Vertical video': 'فيديو عمودي', 'Vertical image': 'صورة عمودية', 'Short description (optional)': 'وصف قصير (اختياري)',
 
   // The storybook section at the top of the home page

@@ -1,4 +1,5 @@
-// "Recent Work" on the home page: a coverflow of 9:16 pieces from the portfolio, with a preview window.
+// "Recent Work" on the home page: portfolio pieces in champagne frames, layered around the middle one,
+// with a preview window.
 import { gsap } from './vendor/gsap.js';
 import { html, state, media, reducedMotion, isVideo } from './core.js';
 import { lang } from './i18n.js';
@@ -19,6 +20,16 @@ const icon = (name) => html`<svg class="ico ico-${name}" viewBox="0 0 24 24" ari
 /** The line under a title: the description from the admin panel, or what kind of piece it is. */
 const about = (work) => work.description || (isVideo(work.media) ? 'Vertical video' : 'Vertical image');
 
+const FRAME = '/assets/frame/champagne-fleur.webp';
+
+/** Videos wait to be asked for: only the cards on screen load theirs. */
+function picture({ media: src, title }) {
+  if (!isVideo(src)) return html`<img src="${src}" alt="${title}" loading="lazy" decoding="async" draggable="false">`;
+  const poster = src.startsWith('/assets/samples/') ? src.replace(/\.mp4$/, '.jpg') : '';
+  // Without a cover picture, asking for the first moment makes iPhones show a frame instead of a blank.
+  return html`<video src="${poster ? src : `${src}#t=0.001`}" ${poster && html`poster="${poster}"`} aria-label="${title}" muted loop playsinline preload="none"></video>`;
+}
+
 const dot = (work, i) => html`<button type="button" class="dot" data-dot="${i}" aria-label="Show ${work.title}"></button>`;
 
 export function gallery() {
@@ -28,10 +39,10 @@ export function gallery() {
   return html`
     <section class="section gallery" aria-labelledby="gallery-title">
       <header class="gallery-head">
-        <div class="divider" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></div>
         <h2 id="gallery-title"><span class="line"><span>Recent Work</span></span></h2>
-        <p>A glimpse of our latest creations.</p>
-        <a class="orb view-all" href="/work">View All <span class="arrow" aria-hidden="true">→</span></a>
+        <div class="divider" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></div>
+        <p>A glimpse of our latest stories and creations.</p>
+        <a class="view-all" href="/work"><span>View all</span> <span class="arrow" aria-hidden="true">→</span></a>
       </header>
       ${!count ? html`<p class="empty">New work is coming soon.</p>` : html`
         <div class="flow" aria-roledescription="carousel" aria-label="Recent work">
@@ -42,10 +53,14 @@ export function gallery() {
               return html`
                 <button type="button" class="work" data-i="${i}" aria-label="Open ${work.title}">
                   <span class="work-face">
-                    ${media(work.media, work.title)}
+                    <span class="work-window">${picture(work)}<span class="work-shade"></span></span>
                     <span class="work-info">
-                      <span class="work-badge">${icon(video ? 'play' : 'eye')}</span>
+                      <span class="work-title">${work.title}</span>
+                      <span class="work-sparkle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></span>
+                      <span class="work-sub">${about(work)}</span>
+                      <span class="orb work-badge">${icon(video ? 'play' : 'eye')}</span>
                     </span>
+                    <img class="work-frame" src="${FRAME}" alt="" width="941" height="1672" decoding="async" draggable="false">
                   </span>
                 </button>`;
             })}
@@ -53,23 +68,24 @@ export function gallery() {
           <button type="button" class="orb flow-arrow previous" data-step="-1" aria-label="Previous">${icon('previous')}</button>
           <button type="button" class="orb flow-arrow next" data-step="1" aria-label="Next">${icon('next')}</button>
           <div class="flow-controls">
-            ${works.length <= 12
-              // Half the dots either side of the play button.
-              ? html`<div class="flow-dots">${works.slice(0, Math.ceil(works.length / 2)).map((w, i) => dot(w, i))}</div>
-                <button type="button" class="orb" data-flow-play></button>
-                <div class="flow-dots">${works.slice(Math.ceil(works.length / 2)).map((w, i) => dot(w, i + Math.ceil(works.length / 2)))}</div>`
-              : html`<button type="button" class="orb" data-flow-play></button><span class="flow-count" data-count-of></span>`}
+            <button type="button" class="orb" data-step="-1" aria-label="Previous">${icon('previous')}</button>
+            <button type="button" class="orb" data-flow-play></button>
+            <button type="button" class="orb" data-step="1" aria-label="Next">${icon('next')}</button>
           </div>
+          ${works.length <= 12
+            ? html`<div class="flow-dots">${works.map(dot)}</div>`
+            : html`<p class="flow-count" data-count-of></p>`}
         </div>`}
     </section>`;
 }
 
 // Where a card sits at 0, 1, 2 and 3 places from the middle. Distances are in card widths.
-// "soft" is a blur in pixels, giving the outer cards some depth.
+// Size, fade and blur give the depth; the frames stay upright and face the front.
 const SPREAD = {
-  3: { x: [0, 0.93, 1.7, 2.37], size: [1, 0.8, 0.7, 0.6], solid: [1, 1, 0.95, 0.82], soft: [0, 0, 0.8, 3] },
-  2: { x: [0, 0.93, 1.7, 2.37], size: [1, 0.8, 0.7, 0.6], solid: [1, 1, 0.88, 0.8], soft: [0, 0, 1.8, 3] },
-  1: { x: [0, 0.94, 1.7, 2.37], size: [1, 0.82, 0.7, 0.6], solid: [1, 0.92, 0.9, 0.9], soft: [0, 1.2, 2, 3] },
+  // Wide screens: five cards.
+  2: { x: [0, 0.8, 1.43, 1.95], size: [1, 0.85, 0.72, 0.62], solid: [1, 0.92, 0.72, 0.5], soft: [0, 1.25, 3, 4] },
+  // Tablets and phones: three, overlapping less.
+  1: { x: [0, 0.9, 1.6, 2.2], size: [1, 0.85, 0.72, 0.62], solid: [1, 0.9, 0.72, 0.5], soft: [0, 1.25, 3, 4] },
 };
 const along = (list, at) => {
   const low = Math.min(Math.floor(at), list.length - 1);
@@ -93,7 +109,7 @@ export function startGallery(root) {
   const at = { pos: 0 };
   let target = 0;
   let width = 0;
-  let side = 3;
+  let side = 2;
   let tween;
   let timer;
   let playing = !reducedMotion();
@@ -117,7 +133,6 @@ export function startGallery(root) {
         xPercent: -50,
         x: way * Math.sign(offset) * along(spread.x, Math.min(far, 3)) * width,
         scale: along(spread.size, Math.min(far, 3)),
-        rotationY: -way * clamp(-1.6, 1.6, offset) * 4,
         opacity: solid,
         zIndex: 100 - Math.round(far * 10),
         visibility: solid > 0.01 ? 'visible' : 'hidden',
@@ -128,12 +143,15 @@ export function startGallery(root) {
 
   function mark() {
     const now = active();
+    // Never more than one video: the card under the pointer, otherwise the middle one.
+    const watched = hovered || cards[now];
     cards.forEach((card, i) => {
       card.classList.toggle('is-active', i === now);
       card.tabIndex = i === now ? 0 : -1;
       const video = card.querySelector('video');
       if (!video) return;
-      if ((i === now || card === hovered) && visible && !preview && !reducedMotion()) video.play().catch(() => {});
+      if (visible && video.preload === 'none' && Math.abs(wrap(i - target)) <= side) video.preload = 'metadata';
+      if (card === watched && visible && !preview && !dragging && !reducedMotion()) video.play().catch(() => {});
       else video.pause();
     });
     dots.forEach((dot, i) => dot.setAttribute('aria-current', i === now % works.length));
@@ -169,8 +187,8 @@ export function startGallery(root) {
   function measure() {
     const room = stage.clientWidth;
     if (!room) return;
-    side = Math.min(room >= 960 ? 3 : room >= 620 ? 2 : 1, Math.floor((n - 1) / 2));
-    width = Math.round(side >= 3 ? Math.min(260, room / 5.4) : side === 2 ? Math.min(240, room / 3.9) : Math.min(270, room * 0.62));
+    side = innerWidth >= 1280 && n >= 5 ? 2 : 1;
+    width = Math.round(side === 2 ? Math.min(320, room / 4.2) : innerWidth >= 768 ? Math.min(300, room / 2.7) : Math.min(280, room * 0.66));
     stage.style.setProperty('--w', `${width}px`);
     render();
   }
@@ -193,10 +211,8 @@ export function startGallery(root) {
   // ---------- Drag and swipe ----------
   let start = null;
   let droppedAt = -1000; // when the last drag ended
-  let touched = false;
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    touched = e.pointerType !== 'mouse';
     start = { x: e.clientX, y: e.clientY, pos: at.pos, lastX: e.clientX, time: e.timeStamp, speed: 0, id: e.pointerId };
   });
   stage.addEventListener('pointermove', (e) => {
@@ -207,6 +223,7 @@ export function startGallery(root) {
       dragging = true;
       tween?.kill();
       focusOn(null);
+      mark();
       stage.setPointerCapture(e.pointerId);
       stage.classList.add('is-dragging');
     }
@@ -236,8 +253,8 @@ export function startGallery(root) {
     // Smooth scrolling sends its own tap after a touch, so anything right after a drag is not a choice.
     if (!card || preview || performance.now() - droppedAt < 400) return;
     const i = Number(card.dataset.i);
-    // On a touch screen the first tap brings a card to the middle, where its title shows.
-    if (touched && i !== active()) { show(i); return; }
+    // A card at the side comes to the middle first. Its play button opens it straight away.
+    if (i !== active() && !e.target.closest('.work-badge')) { show(i); return; }
     preview = openPreview(works[i % works.length], card, () => { preview = null; mark(); schedule(); });
     mark();
   });

@@ -56,8 +56,8 @@ function animateStory(story) {
 function animateGallery(section) {
   const find = (select) => section.querySelectorAll(select);
   const head = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true })
-    .from(find('.gallery-head .divider'), { scaleX: 0, duration: 0.8 })
-    .from(find('.gallery-head .line > span'), { yPercent: 105, duration: 0.8 }, '-=0.5')
+    .from(find('.gallery-head .line > span'), { yPercent: 105, duration: 0.8 })
+    .from(find('.gallery-head .divider'), { scaleX: 0, duration: 0.8 }, '-=0.5')
     .from(find('.gallery-head p'), { opacity: 0, y: 16, duration: 0.6 }, '-=0.5');
   const stops = [whenSeen([section.querySelector('.gallery-head')], () => head.play())];
 
