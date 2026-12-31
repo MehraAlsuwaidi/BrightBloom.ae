@@ -1,6 +1,6 @@
 import { normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
-import { quote, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
+import { quote, deliveryProblem, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
 
 export const STATUSES = {
   pending: 'Pending approval',
@@ -53,6 +53,7 @@ export function createOrders(db, ziina, uploads) {
       logo: !own ? (body.plan === 'package3' ? 'custom' : 'normal')
         : body.logo === 'custom' ? 'custom' : body.logo === 'none' || !video ? 'none' : 'normal',
       image: !own ? body.plan !== 'package1' : body.image === true || body.image === 'true',
+      neededBy: String(body.neededBy || ''),
     };
     let price;
     try {
@@ -66,7 +67,8 @@ export function createOrders(db, ziina, uploads) {
     if (!OCCASIONS.includes(body.occasion)) throw new HttpError(400, 'Choose the occasion.');
     const brief = text(body.brief, 2000);
     if (!brief) throw new HttpError(400, 'Tell us what your design should say and show.');
-    const neededBy = /^\d{4}-\d{2}-\d{2}$/.test(body.neededBy || '') ? body.neededBy : '';
+    const late = deliveryProblem(selection.neededBy);
+    if (late) throw new HttpError(400, late);
 
     const references = await uploads.claim(user, body.references, 'reference', 6);
 
@@ -74,7 +76,7 @@ export function createOrders(db, ziina, uploads) {
       user_id: user.id, kind: 'custom', name, phone,
       details: JSON.stringify({
         title: PLANS[selection.plan], ...selection, includedCharacters: INCLUDED_CHARACTERS,
-        occasion: body.occasion, brief, neededBy, lines: price.lines,
+        occasion: body.occasion, brief, lines: price.lines,
       }),
       total: price.total, status: 'pending', created_at: now(), updated_at: now(),
     });

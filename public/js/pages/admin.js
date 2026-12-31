@@ -239,6 +239,7 @@ const PRICE_LABELS = {
   package1: 'Essential package', package2: 'Signature package', package3: 'Luxury package',
   customBase: 'Own package: video and 2 characters', extraCharacter: 'Each extra character',
   customLogo: 'Custom logo', image: 'Own package: custom digital card',
+  express: 'Express delivery (under 30 days)',
 };
 
 function settingsTab(body) {

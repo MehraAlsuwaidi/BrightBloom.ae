@@ -7,10 +7,29 @@ export const DEFAULT_PRICES = {
   extraCharacter: 200, // each character after the second
   customLogo: 250,
   image: 150,          // digital card
+  express: 250,        // delivery sooner than the usual 30 days
 };
 
 export const INCLUDED_CHARACTERS = 2;
 export const MAX_CHARACTERS = 10;
+
+// Days from today: the soonest we take, where the usual delivery starts, and the latest.
+export const DELIVERY = { min: 14, standard: 30, max: 60 };
+
+/** The date that many days from today in the UAE, as YYYY-MM-DD. */
+export const dateAhead = (days) => new Date(Date.now() + (4 + days * 24) * 3_600_000).toISOString().slice(0, 10);
+
+/** Why this delivery date cannot be taken, or '' if it can. */
+export function deliveryProblem(date) {
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(date || '') && !Number.isNaN(Date.parse(date))
+    && new Date(date).toISOString().startsWith(date);
+  if (!real) return 'Choose your delivery date.';
+  if (date < dateAhead(DELIVERY.min)) return `The earliest delivery date is ${DELIVERY.min} days from today.`;
+  if (date > dateAhead(DELIVERY.max)) return `Choose a date no more than ${DELIVERY.max} days from today.`;
+  return '';
+}
+
+export const isExpress = (date) => !deliveryProblem(date) && date < dateAhead(DELIVERY.standard);
 
 export const PLANS = {
   package1: 'Essential',
@@ -50,6 +69,7 @@ export function quote(selection, prices) {
     if (image === true) add('Custom digital card', prices.image);
     if (!lines.length) throw new Error('Choose at least one service.');
   }
+  if (isExpress(selection.neededBy)) add('Express delivery', prices.express);
 
   return { lines, total: lines.reduce((sum, l) => sum + l.amount, 0) };
 }

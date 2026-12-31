@@ -1,6 +1,6 @@
 // The order page: choose a package, personalise it, then check it over and send it.
 import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reducedMotion } from '../core.js';
-import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS } from '../pricing.js';
+import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress } from '../pricing.js';
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
 import { gsap } from '../vendor/gsap.js';
@@ -157,7 +157,8 @@ export function order(root) {
                         <span>${icon(OCCASION_ICONS[o] || OCCASION_ICONS.Other)}<em>${o}</em></span></label>`)}
                   </div>
                   ${problem('occasion')}
-                  <label class="date">Delivery date (optional, subject to approval)<input name="neededBy" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${d.neededBy}"></label>
+                  <label class="date">Delivery date (subject to approval)<input name="neededBy" type="date" required min="${dateAhead(DELIVERY.min)}" max="${dateAhead(DELIVERY.max)}" value="${d.neededBy}" aria-describedby="date-rule err-neededBy">${problem('neededBy')}</label>
+                  <p class="date-rule" id="date-rule">${`Choose ${DELIVERY.min} to ${DELIVERY.max} days from today. Sooner than ${DELIVERY.standard} days is express, ${aed(prices.express)} extra.`}</p>
                 </fieldset>
 
                 <fieldset class="group">
@@ -252,7 +253,7 @@ export function order(root) {
   };
   const price = () => {
     try {
-      return quote(chosen(), prices);
+      return quote({ ...chosen(), neededBy: d.neededBy }, prices);
     } catch {
       return { lines: [], total: 0 };
     }
@@ -278,6 +279,7 @@ export function order(root) {
       rows.push(included(characterCount(Math.min(d.characters, INCLUDED_CHARACTERS))));
       if (extra > 0) rows.push([`Extra characters × ${extra}`, aed(extra * prices.extraCharacter)]);
     }
+    if (isExpress(d.neededBy)) rows.push(['Express delivery', aed(prices.express)]);
     rows = rows.filter(Boolean);
     return html`${rows.map(([label, amount]) => html`<li><span>${label}</span><b>${amount}</b></li>`)}
       ${!rows.length && html`<li><span>Choose at least one service.</span></li>`}`;
@@ -374,6 +376,7 @@ export function order(root) {
     name: () => !d.name.trim() && 'Enter your name.',
     phone: () => !phoneOk(d.phone) && 'Enter a valid mobile number, for example 050 123 4567.',
     occasion: () => !d.occasion && 'Choose the occasion.',
+    neededBy: () => deliveryProblem(d.neededBy),
     names: () => !d.names.trim() && 'Tell us the names and wording to include.',
     files: () => files().some((f) => f.status === 'error') && 'Retry or remove the photo that did not upload.',
   };
@@ -428,7 +431,7 @@ export function order(root) {
         <ul class="review-lines">${summaryRows()}</ul>
         <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>`)}
       ${part('Contact details', 2, facts([['Full name', d.name], ['Mobile number', d.phone]]))}
-      ${part('Occasion details', 2, facts([['Occasion', d.occasion], ['Delivery date', d.neededBy || 'No date given']]))}
+      ${part('Occasion details', 2, facts([['Occasion', d.occasion], ['Delivery date', d.neededBy]]))}
       ${part('Design brief', 2, html`${BRIEF.filter(([key]) => d[key].trim()).map(([key, label]) => html`
         <p class="review-brief"><small>${label}</small><span>${d[key]}</span></p>`)}`)}
       ${part('Reference images', 2, files().length

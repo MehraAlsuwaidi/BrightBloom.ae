@@ -788,6 +788,7 @@ td select { padding: 6px 10px !important; }
 .occasion input:focus-visible + span { outline: 3px solid var(--rose); outline-offset: 3px; }
 .date { margin-top: 14px; max-width: 320px; }
 .date input { accent-color: var(--wine); min-height: 46px; }
+.date-rule { margin-top: 6px; font-size: .85rem; }
 .drop { display: grid; justify-items: center; gap: 8px; padding: 22px 14px; text-align: center; border: 1.5px dashed rgb(98 28 51 / .35); border-radius: 14px; background: #fffdfa; transition: background .25s, border-color .25s; }
 .drop.is-over { background: #fbe5e8; border-color: var(--wine); }
 .drop > svg { width: 32px; height: 32px; }

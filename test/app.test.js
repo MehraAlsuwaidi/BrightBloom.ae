@@ -8,7 +8,7 @@ import { createApp } from '../server/app.js';
 import { openDb } from '../server/db.js';
 import { createClient } from '@libsql/client';
 import { pathToFileURL } from 'node:url';
-import { quote, DEFAULT_PRICES } from '../public/js/pricing.js';
+import { quote, dateAhead, deliveryProblem, DEFAULT_PRICES } from '../public/js/pricing.js';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-test-'));
 let server, base, db;
@@ -94,8 +94,14 @@ test('an order goes from request to approval, payment and download', async () =>
 
   const photo = await upload(customer, 'reference', 'image/png', 'photo', 'face.png');
   const request = { plan: 'custom', characters: 3, logo: 'custom', image: true, name: 'Test Customer',
-    phone: '0501112222', occasion: 'Birthday', brief: 'A party', total: 1, references: [photo] };
+    phone: '0501112222', occasion: 'Birthday', brief: 'A party', total: 1, references: [photo], neededBy: dateAhead(30) };
   assert.equal((await stranger('/api/orders', { method: 'POST', body: request })).status, 404, 'cannot use another person’s photo');
+  for (const neededBy of ['', dateAhead(13), dateAhead(61), '2027-02-31']) {
+    assert.equal((await customer('/api/orders', { method: 'POST', body: { ...request, neededBy } })).status, 400, `date ${neededBy}`);
+  }
+  assert.equal(deliveryProblem(dateAhead(14)), '');
+  assert.equal(quote({ ...request, neededBy: dateAhead(29) }, DEFAULT_PRICES).total, 1500, 'express');
+  assert.equal(quote({ ...request, neededBy: dateAhead(30) }, DEFAULT_PRICES).total, 1250, 'usual delivery');
   const made = await customer('/api/orders', { method: 'POST', body: request });
   assert.equal(made.status, 201);
   const { id, total: price, status, phone, references } = made.data.order;
