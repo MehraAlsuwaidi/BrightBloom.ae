@@ -182,6 +182,22 @@ export const PHRASES = {
   'Tell us the names and wording to include.': 'أخبرنا بالأسماء والعبارات المطلوبة.',
   '1 character': 'شخصية واحدة',
 
+  // Colour palette
+  'Preferred colours (optional)': 'الألوان المفضلة (اختياري)',
+  'Choose colours you would like us to use in your design.': 'اختر الألوان التي تود أن نستخدمها في تصميمك.',
+  '+ Add colour': '+ أضف لوناً',
+  'Clear all': 'مسح الكل',
+  'Add a colour': 'أضف لوناً',
+  'Edit colour': 'تعديل اللون',
+  'Saturation and brightness': 'التشبع والسطوع',
+  'Hue': 'درجة اللون',
+  'Done': 'تم',
+  'Close': 'إغلاق',
+  'Preferred colours': 'الألوان المفضلة',
+  'Enter a HEX code, for example #C65B7C.': 'أدخل رمز HEX، مثل ‎#C65B7C.',
+  'That colour is already in your palette.': 'هذا اللون موجود في لوحتك.',
+  'All colours removed': 'أزيلت كل الألوان',
+
   // Sign in
   Account: 'الحساب', 'Create your account': 'أنشئ حسابك', 'Welcome back': 'أهلاً بعودتك', 'Gmail address (demo)': 'بريد Gmail (تجريبي)', 'Continue with Google (demo)': 'المتابعة عبر جوجل (تجريبي)',
   'Google sign-in is not set up yet.': 'تسجيل الدخول عبر جوجل غير مفعّل بعد.', 'or use your phone': 'أو استخدم هاتفك', 'Send code': 'أرسل الرمز', '6-digit code': 'رمز من 6 أرقام',
@@ -289,6 +305,10 @@ export const PATTERNS = [
   [/^Up to 2 characters included\. (.+) per additional character\.$/, ([, price], t) => `حتى شخصيتين مشمولتان. ${t(price)} لكل شخصية إضافية.`],
   [/^Custom \+ (.+)$/, ([, price], t) => `مخصص + ${t(price)}`],
   [/^Choose 14 to 60 days from today\. Sooner than 30 days is express, (.+) extra\.$/, ([, price], t) => `اختر موعداً بعد 14 إلى 60 يوماً من اليوم. قبل 30 يوماً يُعد تسليماً مستعجلاً برسوم إضافية ${t(price)}.`],
+  [/^Edit colour (#[0-9A-F]{6})$/, ([, hex]) => `تعديل اللون ${hex}`],
+  [/^Remove colour (#[0-9A-F]{6})$/, ([, hex]) => `إزالة اللون ${hex}`],
+  [/^(#[0-9A-F]{6}) saved$/, ([, hex]) => `تم حفظ ${hex}`],
+  [/^(#[0-9A-F]{6}) removed$/, ([, hex]) => `تمت إزالة ${hex}`],
   [/^You save (.+)$/, ([, price], t) => `توفّر ${t(price)}`],
   [/^Up to (\d+) pictures, JPG, PNG or WebP, (\d+) MB each\.$/, ([, n, mb]) => `حتى ${n} صور بصيغة JPG أو PNG أو WebP، بحد أقصى ${mb} ميجابايت لكل منها.`],
   [/^Edit (.+)$/, ([, what], t) => `تعديل ${t(what)}`],

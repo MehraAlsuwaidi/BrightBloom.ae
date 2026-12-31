@@ -94,7 +94,7 @@ test('an order goes from request to approval, payment and download', async () =>
 
   const photo = await upload(customer, 'reference', 'image/png', 'photo', 'face.png');
   const request = { plan: 'custom', characters: 3, logo: 'custom', image: true, name: 'Test Customer',
-    phone: '0501112222', occasion: 'Birthday', brief: 'A party', total: 1, references: [photo], neededBy: dateAhead(30) };
+    phone: '0501112222', occasion: 'Birthday', brief: 'A party', total: 1, references: [photo], neededBy: dateAhead(30), colours: ['#c65b7c', '#C65B7C', '#FFFFFF'] };
   assert.equal((await stranger('/api/orders', { method: 'POST', body: request })).status, 404, 'cannot use another person’s photo');
   for (const neededBy of ['', dateAhead(13), dateAhead(61), '2027-02-31']) {
     assert.equal((await customer('/api/orders', { method: 'POST', body: { ...request, neededBy } })).status, 400, `date ${neededBy}`);
@@ -102,7 +102,9 @@ test('an order goes from request to approval, payment and download', async () =>
   assert.equal(deliveryProblem(dateAhead(14)), '');
   assert.equal(quote({ ...request, neededBy: dateAhead(29) }, DEFAULT_PRICES).total, 1500, 'express');
   assert.equal(quote({ ...request, neededBy: dateAhead(30) }, DEFAULT_PRICES).total, 1250, 'usual delivery');
+  assert.equal((await customer('/api/orders', { method: 'POST', body: { ...request, colours: ['red;x:y'] } })).status, 400, 'only HEX colours');
   const made = await customer('/api/orders', { method: 'POST', body: request });
+  assert.deepEqual(made.data.order.details.colours, ['#C65B7C', '#FFFFFF']);
   assert.equal(made.status, 201);
   const { id, total: price, status, phone, references } = made.data.order;
   assert.deepEqual([price, status, phone], [1250, 'pending', '+971501112222']);

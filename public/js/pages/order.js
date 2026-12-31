@@ -3,6 +3,7 @@ import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reduce
 import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress } from '../pricing.js';
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
+import { colourPicker } from '../colour-picker.js';
 import { gsap } from '../vendor/gsap.js';
 import { countTo } from '../motion.js';
 import { glideTo, jumpToTop } from '../smooth.js';
@@ -25,7 +26,7 @@ const PACKAGES = {
     items: ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'] },
   custom: { name: 'Custom', art: 'order/palette.webp', items: ['Choose your own services'] },
 };
-const BRIEF = [['names', 'Names and wording'], ['colours', 'Colours and theme'], ['story', 'Story and instructions']];
+const BRIEF = [['names', 'Names and wording'], ['story', 'Story and instructions']];
 const composeBrief = (d) => BRIEF.filter(([key]) => d[key].trim()).map(([key, label]) => `${label}: ${d[key].trim()}`).join('\n');
 const characterCount = (n) => (n === 1 ? '1 character' : `${n} characters`);
 
@@ -49,8 +50,13 @@ export function order(root) {
   const saved = loadDraft();
   const d = {
     plan: 'package1', characters: INCLUDED_CHARACTERS, logo: 'normal', image: false, video: true,
-    occasion: '', neededBy: '', names: '', colours: '', story: saved.brief || '', step: 1, ...saved,
+    occasion: '', neededBy: '', names: '', story: saved.brief || '', step: 1, ...saved,
   };
+  // Colours used to be a line of text. What was typed there moves into the story.
+  if (!Array.isArray(d.colours)) {
+    if (d.colours) d.story = [d.story, `Colours and theme: ${d.colours}`].filter(Boolean).join('\n');
+    d.colours = [];
+  }
   if (!PACKAGES[d.plan]) d.plan = 'package1';
   if (!occasions.includes(d.occasion)) d.occasion = '';
   // What the account knows fills the gaps, and never replaces what was typed.
@@ -165,7 +171,11 @@ export function order(root) {
                   <legend>Design brief</legend>
                   <div class="stack">
                     ${area('names', 'Names and wording to include', 400, 3, 'The names, date and words to show.', true)}
-                    ${area('colours', 'Preferred colours and theme', 300, 2, 'For example blush and gold, a garden theme.')}
+                    <div class="colour-field" role="group" aria-labelledby="colours-label" aria-describedby="colours-help">
+                      <span class="colour-label" id="colours-label">Preferred colours (optional)</span>
+                      <p class="colour-help" id="colours-help">Choose colours you would like us to use in your design.</p>
+                      <div data-colours></div>
+                    </div>
                     ${area('story', 'Story, concept or special instructions', 1100, 5, 'Tell us the story you would like us to bring to life.')}
                   </div>
                 </fieldset>
@@ -231,6 +241,10 @@ export function order(root) {
   document.body.classList.add('has-orderbar');
 
   const stepsNav = $('.steps');
+  const palette = colourPicker($('[data-colours]'), {
+    colours: d.colours,
+    onChange: (list) => { d.colours = list; saveDraft({ ...d, step }); },
+  });
   const stepBubble = attachBubble(stepsNav.querySelector('ol'), 'order-steps', '.step:not(:disabled)', (row) => row.querySelector('[aria-current]'));
   const logoBubble = attachBubble($('.segments'), 'order-logo', 'label',
     (row) => row.querySelector('input:checked')?.closest('label'));
@@ -241,7 +255,7 @@ export function order(root) {
     Object.assign(d, {
       plan: data.get('plan'), video: data.has('video'), image: data.has('image'), logo: data.get('logo') || 'normal',
       name: data.get('name'), phone: data.get('phone'), occasion: data.get('occasion') || '',
-      neededBy: data.get('neededBy'), names: data.get('names'), colours: data.get('colours'), story: data.get('story'),
+      neededBy: data.get('neededBy'), names: data.get('names'), story: data.get('story'),
     });
   };
   /** The choice as it will be ordered: a package comes with its own logo and card. */
@@ -432,7 +446,9 @@ export function order(root) {
         <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>`)}
       ${part('Contact details', 2, facts([['Full name', d.name], ['Mobile number', d.phone]]))}
       ${part('Occasion details', 2, facts([['Occasion', d.occasion], ['Delivery date', d.neededBy]]))}
-      ${part('Design brief', 2, html`${BRIEF.filter(([key]) => d[key].trim()).map(([key, label]) => html`
+      ${part('Design brief', 2, html`${d.colours.length > 0 && html`
+        <p class="review-brief"><small>Preferred colours</small></p>
+        <ul class="colour-row">${d.colours.map((hex) => html`<li><span class="swatch" style="background:${hex}"></span><bdi>${hex}</bdi></li>`)}</ul>`}${BRIEF.filter(([key]) => d[key].trim()).map(([key, label]) => html`
         <p class="review-brief"><small>${label}</small><span>${d[key]}</span></p>`)}`)}
       ${part('Reference images', 2, files().length
         ? html`<ul class="review-files">${files().map((f) => html`<li>${f.url && html`<img src="${f.url}" alt="">`}<span>${f.name}</span></li>`)}</ul>`
@@ -449,6 +465,7 @@ export function order(root) {
     saveDraft({ ...d, step });
     page.querySelectorAll('.wiz-step').forEach((el) => { el.hidden = Number(el.dataset.step) !== step; });
     $('[data-pkgs]').hidden = step !== 1;
+    palette.close();
     const gap = firstGap();
     stepsNav.querySelectorAll('.step').forEach((button) => {
       const n = Number(button.dataset.go);
@@ -508,7 +525,7 @@ export function order(root) {
     buttons();
     api('/orders', {
       method: 'POST',
-      body: { ...chosen(), name: d.name, phone: d.phone, occasion: d.occasion, neededBy: d.neededBy, brief: composeBrief(d), references: uploadedKeys() },
+      body: { ...chosen(), name: d.name, phone: d.phone, occasion: d.occasion, neededBy: d.neededBy, brief: composeBrief(d), colours: d.colours, references: uploadedKeys() },
     }).then(({ order: created }) => {
       sessionStorage.removeItem(DRAFT);
       clearFiles();
@@ -584,6 +601,7 @@ export function order(root) {
 
   return () => {
     stopDust();
+    palette.destroy();
     bar.remove();
     document.body.classList.remove('has-orderbar', 'bar-open');
     openFiles(me?.id ?? null, null, () => saveDraft({ files: savedFiles() }));

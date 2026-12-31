@@ -71,6 +71,8 @@ async function ordersTab(body) {
             ${o.details.characters && html`<div><dt>Characters</dt><dd>${o.details.characters}</dd></div>`}
           </dl>
           <p class="breakdown">${o.details.lines.map((l) => `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}`).join(t(', '))}</p>
+          ${o.details.colours?.length > 0 && html`
+            <ul class="colour-row" aria-label="Preferred colours">${o.details.colours.map((hex) => html`<li><span class="swatch" style="background:${hex}"></span><bdi>${hex}</bdi></li>`)}</ul>`}
           ${o.details.brief && html`<p class="note">${o.details.brief}</p>`}
           <div class="actions">
             ${o.references.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>Photo: ${f.name}</a>`)}

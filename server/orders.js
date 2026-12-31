@@ -67,6 +67,8 @@ export function createOrders(db, ziina, uploads) {
     if (!OCCASIONS.includes(body.occasion)) throw new HttpError(400, 'Choose the occasion.');
     const brief = text(body.brief, 2000);
     if (!brief) throw new HttpError(400, 'Tell us what your design should say and show.');
+    const colours = [...new Set((Array.isArray(body.colours) ? body.colours : []).map((c) => String(c).toUpperCase()))];
+    if (colours.length > 12 || colours.some((c) => !/^#[0-9A-F]{6}$/.test(c))) throw new HttpError(400, 'Choose up to 12 colours as HEX codes.');
     const late = deliveryProblem(selection.neededBy);
     if (late) throw new HttpError(400, late);
 
@@ -76,7 +78,7 @@ export function createOrders(db, ziina, uploads) {
       user_id: user.id, kind: 'custom', name, phone,
       details: JSON.stringify({
         title: PLANS[selection.plan], ...selection, includedCharacters: INCLUDED_CHARACTERS,
-        occasion: body.occasion, brief, lines: price.lines,
+        occasion: body.occasion, brief, colours, lines: price.lines,
       }),
       total: price.total, status: 'pending', created_at: now(), updated_at: now(),
     });
