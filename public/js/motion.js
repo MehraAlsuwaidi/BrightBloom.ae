@@ -12,7 +12,7 @@ const RESET = 'opacity,transform,transition';
 export function animatePage(view) {
   const mm = gsap.matchMedia();
   mm.add(CALM, () => {
-    const hero = view.querySelectorAll('.hero .giant, .hero-text p, .hero-text .btn, .hero-controls > *');
+    const hero = view.querySelectorAll('.hero .giant, .hero-controls > *');
     if (hero.length) {
       gsap.set(hero, { transition: 'none' });
       gsap.from(hero, { y: 28, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.07, clearProps: RESET });

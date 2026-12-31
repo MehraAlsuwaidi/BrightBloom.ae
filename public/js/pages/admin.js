@@ -116,7 +116,7 @@ async function ordersTab(body) {
 
 // ---------- Hero slides, portfolio, products, FAQs ----------
 const FORMS = {
-  slides: { one: 'slide', media: true, fields: [['word', 'Headline word', 'input', 24], ['subtitle', 'Sentence under it', 'textarea', 200]] },
+  slides: { one: 'slide', media: true, fields: [['word', 'Headline word', 'input', 24]] },
   works: { one: 'work', media: true, fields: [['title', 'Title', 'input', 120]] },
   products: { one: 'product', media: true, price: true, fields: [['title', 'Name', 'input', 120], ['description', 'Description', 'textarea', 500]] },
   faqs: { one: 'question', fields: [['question', 'Question', 'input', 200], ['answer', 'Answer', 'textarea', 2000]] },

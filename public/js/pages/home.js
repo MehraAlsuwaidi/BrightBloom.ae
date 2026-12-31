@@ -11,13 +11,6 @@ function hero() {
         ${slides.map((s, i) => html`<figure class="fan-card" data-i="${i}">${media(s.media, s.word)}</figure>`)}
       </div>
       <div class="hero-foot">
-        <div class="hero-text">
-          <p data-subtitle></p>
-          <div class="actions">
-            <a class="btn" href="/order">Order now</a>
-            <a class="btn light" href="/work">See my work</a>
-          </div>
-        </div>
         <div class="hero-controls" ${slides.length < 2 ? 'hidden' : ''}>
           ${slides.map((s, i) => html`<button class="dot" data-dot="${i}" aria-label="Show ${s.word}"></button>`)}
           <button class="round" data-hero-play></button>
@@ -77,7 +70,6 @@ function startHero(root) {
     word.classList.remove('swap');
     void word.offsetWidth;
     word.classList.add('swap');
-    section.querySelector('[data-subtitle]').textContent = slides[at].subtitle;
     section.querySelectorAll('[data-dot]').forEach((d, n) => d.setAttribute('aria-current', n === at));
     playOnly(cards, at);
   };
