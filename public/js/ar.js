@@ -28,7 +28,7 @@ export const PHRASES = {
 
   // Recent Work
   'Recent Work': 'أحدث أعمالنا', 'A glimpse of our latest stories and creations.': 'لمحة من أحدث قصصنا وإبداعاتنا.', 'View All': 'عرض الكل',
-  'Vertical video': 'فيديو عمودي', 'Vertical image': 'صورة عمودية', 'Short description (optional)': 'وصف قصير (اختياري)',
+  'Short description (optional)': 'وصف قصير (اختياري)',
 
   // The storybook section at the top of the home page
   'Turning Your Special Moments': 'نحوّل لحظاتكم المميزة', into: 'إلى', 'Beautiful Stories.': 'قصص جميلة.',

@@ -17,8 +17,6 @@ const ICONS = {
 };
 const icon = (name) => html`<svg class="ico ico-${name}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name]}"/></svg>`;
 
-/** The line under a title: the description from the admin panel, or what kind of piece it is. */
-const about = (work) => work.description || (isVideo(work.media) ? 'Vertical video' : 'Vertical image');
 
 const FRAME = '/assets/frame/champagne-fleur.webp';
 
@@ -56,7 +54,7 @@ export function gallery() {
                     <span class="work-info">
                       <span class="work-title">${work.title}</span>
                       <span class="work-sparkle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></span>
-                      <span class="work-sub">${about(work)}</span>
+                      ${work.description && html`<span class="work-sub">${work.description}</span>`}
                       <span class="orb work-badge">${icon(video ? 'play' : 'eye')}</span>
                     </span>
                     <img class="work-frame" src="${FRAME}" alt="" width="941" height="1672" decoding="async" draggable="false">
@@ -290,7 +288,7 @@ function openPreview(work, opener, done) {
       <figure class="frame">${media(work.media, work.title)}</figure>
       <div class="preview-text">
         <h2 id="preview-title">${work.title}</h2>
-        <p>${about(work)}</p>
+        ${work.description && html`<p>${work.description}</p>`}
       </div>
       <form method="dialog"><button class="orb" aria-label="Close">${icon('close')}</button></form>
     </div>`);
