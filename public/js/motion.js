@@ -8,30 +8,48 @@ const REVEAL = '.section > h2, .bento > *, .tile, .product, .faqs > *, .order-ca
 // Hand the element back to the stylesheet afterwards, so hover effects keep working.
 const RESET = 'opacity,transform,transition';
 
+/**
+ * Call `reveal` with each group of elements as they come into view, including any already there.
+ * Scroll positions are not used: what is on screen when a page opens has not been "scrolled to",
+ * and a short page cannot be scrolled at all. Returns a function that stops watching.
+ */
+function whenSeen(elements, reveal) {
+  const observer = new IntersectionObserver((entries) => {
+    const seen = entries.filter((e) => e.isIntersecting).map((e) => e.target);
+    seen.forEach((el) => observer.unobserve(el));
+    if (seen.length) reveal(seen);
+  });
+  elements.forEach((el) => observer.observe(el));
+  return () => observer.disconnect();
+}
+
 /** The storybook section: the words, the artwork and then the cards arrive as they scroll into view. */
 function animateStory(story) {
   const find = (select) => story.querySelectorAll(select);
   const intro = story.querySelector('.story-intro');
   const cards = find('.offer');
-  const onScroll = (trigger, start = 'clamp(top 92%)') => ({ scrollTrigger: { trigger, start, once: true } });
-
-  const words = gsap.timeline({ defaults: { ease: 'power3.out' }, ...onScroll(intro) })
+  const words = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true })
     .from(find('.story-logo'), { opacity: 0, duration: 1 })
     .from(find('.divider'), { scaleX: 0, duration: 0.8 }, '-=0.6')
     .from(find('.line > span'), { yPercent: 105, duration: 0.8, stagger: 0.14 }, '-=0.5')
     .from(find('.story-copy p'), { opacity: 0, y: 18, duration: 0.7, stagger: 0.14 }, '-=0.45');
-  gsap.from(find('.story-art-in'), { opacity: 0, scale: 0.97, duration: 1.4, ease: 'power2.out', ...onScroll(intro) });
+  const picture = gsap.from(find('.story-art-in'), { opacity: 0, scale: 0.97, duration: 1.4, ease: 'power2.out', paused: true });
   // A slight drift. The whole picture and its soft edges move together, so nothing is cut off.
   gsap.fromTo(find('.story-art'), { y: -12 }, { y: 12, ease: 'none', scrollTrigger: { trigger: intro, start: 'top bottom', end: 'bottom top', scrub: true } });
 
   gsap.set(cards, { transition: 'none' });
-  const arrive = gsap.from(cards, { opacity: 0, y: 36, duration: 0.8, ease: 'power3.out', stagger: 0.12, clearProps: RESET,
-    ...onScroll(story.querySelector('.offers'), 'clamp(top 90%)') });
+  const arrive = gsap.from(cards, { opacity: 0, y: 36, duration: 0.8, ease: 'power3.out', stagger: 0.12, clearProps: RESET, paused: true });
+  const stopWords = whenSeen([intro], () => { words.play(); picture.play(); });
+  const stopCards = whenSeen([story.querySelector('.offers')], () => arrive.play());
 
   // Tabbing into the section shows everything at once.
-  const showAll = () => { words.progress(1); arrive.progress(1); };
+  const showAll = () => { words.progress(1); picture.progress(1); arrive.progress(1); };
   story.addEventListener('focusin', showAll);
-  return () => story.removeEventListener('focusin', showAll);
+  return () => {
+    stopWords();
+    stopCards();
+    story.removeEventListener('focusin', showAll);
+  };
 }
 
 /** Animate a freshly drawn page. Returns a function that undoes it all. */
@@ -54,9 +72,9 @@ export function animatePage(view) {
     const show = (batch) => gsap.to(batch, {
       opacity: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.08, overwrite: true, clearProps: RESET,
     });
-    const triggers = ScrollTrigger.batch(items, { start: 'clamp(top 94%)', once: true, onEnter: show });
+    const stop = whenSeen(items, show);
     const showAll = () => {
-      triggers.forEach((t) => t.kill());
+      stop();
       gsap.killTweensOf(items);
       gsap.set(items, { clearProps: RESET });
     };
@@ -66,6 +84,7 @@ export function animatePage(view) {
     view.addEventListener('focusin', showAll, { once: true });
     return () => {
       endStory?.();
+      stop();
       view.removeEventListener('click', onClick);
       view.removeEventListener('focusin', showAll);
     };

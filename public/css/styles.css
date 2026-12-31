@@ -218,16 +218,16 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 .story { position: relative; isolation: isolate; margin: 8px calc(-1 * var(--shell-pad)) 0; }
 /* A wash in the artwork's own pink, fading away above and below, so the picture has no frame. */
 .story::before { content: ''; position: absolute; inset: -90px 0 -70px; z-index: -1; pointer-events: none;
-  background: linear-gradient(transparent, rgb(236 192 199 / .72) 16%, rgb(246 212 217 / .8) 48%, rgb(243 207 212 / .55) 78%, transparent); }
+  background: linear-gradient(transparent, rgb(236 192 199 / .5) 50px, rgb(234 188 196 / .9) 120px, rgb(246 212 217 / .85) 45%, rgb(243 207 212 / .55) 78%, transparent); }
 .story-intro { display: grid; }
 .story-intro > * { grid-area: 1 / 1; min-width: 0; }
 .story-art { position: relative; align-self: end; pointer-events: none; }
 .story-art-in { aspect-ratio: 2 / 1;
   -webkit-mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / .35) 9%, #000 30%, #000 94%, transparent),
-    linear-gradient(to bottom, transparent, rgb(0 0 0 / .6) 4%, #000 10%, #000 91%, transparent);
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / .18) 3%, rgb(0 0 0 / .55) 7%, rgb(0 0 0 / .88) 11%, #000 15%, #000 91%, transparent);
   -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / .35) 9%, #000 30%, #000 94%, transparent),
-    linear-gradient(to bottom, transparent, rgb(0 0 0 / .6) 4%, #000 10%, #000 91%, transparent);
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / .18) 3%, rgb(0 0 0 / .55) 7%, rgb(0 0 0 / .88) 11%, #000 15%, #000 91%, transparent);
   mask-composite: intersect; }
 .story-art img { width: 100%; height: 100%; object-fit: cover; object-position: right bottom; }
 .story-copy { position: relative; justify-self: start; align-self: center; width: 50%; padding: 12px clamp(16px, 3.4vw, 48px) 12px clamp(20px, 4vw, 58px); }
@@ -286,8 +286,8 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
   .story-copy p { margin-inline: auto; }
   .story-art { align-self: stretch; }
   .story-art-in { aspect-ratio: 4 / 3;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 11%, #000 91%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 14%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 11%, #000 91%, transparent); }
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 95%, transparent), linear-gradient(to bottom, transparent, rgb(0 0 0 / .2) 3%, rgb(0 0 0 / .65) 7%, #000 13%, #000 91%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 14%, #000 95%, transparent), linear-gradient(to bottom, transparent, rgb(0 0 0 / .2) 3%, rgb(0 0 0 / .65) 7%, #000 13%, #000 91%, transparent); }
   .glints { display: none; }
 }
 @media (max-width: 600px) {
