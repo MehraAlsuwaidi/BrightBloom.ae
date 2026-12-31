@@ -21,14 +21,15 @@ export const PHRASES = {
   'Order a custom one': 'اطلب تصميماً مخصصاً', 'Ready-made designs are coming soon. You can order a custom one now.': 'التصاميم الجاهزة قريباً. يمكنك طلب تصميم مخصص الآن.', 'New work is coming soon.': 'أعمال جديدة قريباً.',
   'Questions people ask': 'أسئلة يطرحها العملاء', 'Frequently asked questions': 'الأسئلة الشائعة',
   'Package 2, with image': 'الباقة 2 مع صورة', 'Package 1': 'الباقة 1', 'Package 2': 'الباقة 2', Custom: 'مخصص', 'Custom, from': 'مخصص، يبدأ من',
-  'Your people, drawn into a story made to be shared.': 'أحبابك في قصة مرسومة تستحق المشاركة.',
-  'How an order works': 'خطوات الطلب', 'Send your request': 'أرسل طلبك', 'Choose a package and see the price.': 'اختر باقة وشاهد السعر.',
-  'We approve it': 'نوافق عليه', 'You get a notification.': 'يصلك إشعار.', 'Pay and download': 'ادفع ونزّل', 'Pay with Ziina, then save your files.': 'ادفع عبر زينة ثم احفظ ملفاتك.',
-  'Tell us your idea': 'أخبرنا بفكرتك', 'Ask about a date, a design or a price. We reply on WhatsApp.': 'اسأل عن موعد أو تصميم أو سعر. نرد عبر واتساب.',
+        'Tell us your idea': 'أخبرنا بفكرتك', 'Ask about a date, a design or a price. We reply on WhatsApp.': 'اسأل عن موعد أو تصميم أو سعر. نرد عبر واتساب.',
 
   // Recent Work
   'Recent Work': 'أحدث أعمالنا', 'A glimpse of our latest stories and creations.': 'لمحة من أحدث قصصنا وإبداعاتنا.', 'View All': 'عرض الكل',
-  'Short description (optional)': 'وصف قصير (اختياري)',
+  'How to Order': 'كيف تطلب', 'From your first idea to your treasured keepsake.': 'من فكرتك الأولى إلى تذكار تعتز به.',
+  'Send Your Request': 'أرسل طلبك', 'Choose a service and share your details.': 'اختر الخدمة وشاركنا التفاصيل.',
+  'Receive Confirmation': 'استلم التأكيد', 'We review your request and notify you once approved.': 'نراجع طلبك ونخبرك فور الموافقة عليه.',
+  'Pay & Download': 'ادفع ونزّل', 'Complete your payment and download your creation.': 'أكمل الدفع ونزّل تصميمك.',
+  'Order Now': 'اطلب الآن', 'Short description (optional)': 'وصف قصير (اختياري)',
 
   // The storybook section at the top of the home page
   'Turning Your Special Moments': 'نحوّل لحظاتكم المميزة', into: 'إلى', 'Beautiful Stories.': 'قصص جميلة.',

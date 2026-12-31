@@ -140,31 +140,37 @@ const faqList = () => html`<div class="faqs">
   ${state.site.faqs.map((f) => html`<details name="faq" class="glass"><summary>${f.question}</summary><p>${f.answer}</p></details>`)}
 </div>`;
 
-function bento() {
-  const { prices, works } = state.site;
-  const feature = works[1] || works[0];
+// ---------- How to order: three steps and one button ----------
+const STEPS = [
+  { title: 'Send Your Request', text: 'Choose a service and share your details.', icon: 'document',
+    paths: ['M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h4M15 9V4a1 1 0 0 0-1-1M8 8h4M8 12h3', 'M13 21l.8-3.2 5.9-5.9a1.7 1.7 0 0 1 2.4 2.4L16.2 20.2z'] },
+  { title: 'Receive Confirmation', text: 'We review your request and notify you once approved.', icon: 'envelope',
+    paths: ['M3 10v10h18V10M3 10l9 7 9-7M3 10l3-2.2M21 10l-3-2.2', 'M6 12.2V3h12v9.2M9.2 8l2 2 3.8-3.8'] },
+  { title: 'Pay & Download', text: 'Complete your payment and download your creation.', icon: 'download',
+    paths: ['M4 16v4h16v-4', 'M12 3v12m-5-5 5 5 5-5'] },
+];
+const sparkle = html`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${SPARKLE}"/></svg>`;
+
+function howToOrder() {
   return html`
-    <section class="bento">
-      <div class="panel glass">
-        ${feature && html`<div class="banner">${media(feature.media, feature.title)}</div>`}
-        <dl class="price-list">
-          <div><dt>Package 1</dt><dd>${aed(prices.package1)}</dd></div>
-          <div><dt>Package 2, with image</dt><dd>${aed(prices.package2)}</dd></div>
-          <div><dt>Custom, from</dt><dd>${aed(prices.customBase)}</dd></div>
-        </dl>
-      </div>
-      <div class="panel quote">
-        <p>Your people, drawn into a story made to be shared.</p>
-        <a class="btn" href="/order">Order now</a>
-      </div>
-      <div class="panel glass">
-        <h2 class="h3">How an order works</h2>
-        <ol class="steps">
-          <li><b>Send your request</b><span>Choose a package and see the price.</span></li>
-          <li><b>We approve it</b><span>You get a notification.</span></li>
-          <li><b>Pay and download</b><span>Pay with Ziina, then save your files.</span></li>
-        </ol>
-      </div>
+    <section class="section how" aria-labelledby="how-title">
+      <header class="how-head">
+        <h2 id="how-title"><span class="line"><span>How to Order</span></span></h2>
+        <div class="divider" aria-hidden="true">${sparkle}</div>
+        <p>From your first idea to your treasured keepsake.</p>
+      </header>
+      <ol class="how-steps" role="list">
+        ${STEPS.map((step, i) => html`
+          <li class="how-step">
+            <div class="how-mark" aria-hidden="true">
+              <span class="orb how-bubble"><svg class="how-icon how-${step.icon}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${step.paths[0]}"/><path class="moves" d="${step.paths[1]}"/></svg></span>
+              <span class="orb how-num">0${i + 1}</span>
+            </div>
+            <div class="how-text"><h3>${step.title}</h3><p>${step.text}</p></div>
+            ${i < STEPS.length - 1 && html`<span class="how-link" aria-hidden="true"><i></i>${sparkle}<i></i></span>`}
+          </li>`)}
+      </ol>
+      <p class="how-action"><a class="orb how-cta" href="/order">Order Now <span class="arrow" aria-hidden="true">→</span></a></p>
     </section>`;
 }
 
@@ -255,7 +261,7 @@ export function home(root) {
   root.innerHTML = String(html`
     ${story()}
     ${gallery()}
-    ${bento()}
+    ${howToOrder()}
     <section class="section narrow">
       <div class="section-head"><h2>Questions people ask</h2></div>
       ${faqList()}

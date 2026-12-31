@@ -4,7 +4,7 @@ import { gsap, ScrollTrigger } from './vendor/gsap.js';
 gsap.registerPlugin(ScrollTrigger);
 
 const CALM = '(prefers-reduced-motion: no-preference)';
-const REVEAL = '.section > h2, .bento > *, .tile, .product, .faqs > *, .order-card, .plans > *, .notices > *';
+const REVEAL = '.section > h2, .tile, .product, .faqs > *, .order-card, .plans > *, .notices > *';
 // Hand the element back to the stylesheet afterwards, so hover effects keep working.
 const RESET = 'opacity,transform,transition';
 
@@ -81,6 +81,46 @@ function animateGallery(section) {
   };
 }
 
+/** How to order: the heading unfolds, then the line is drawn from step to step, ending at the button. */
+function animateHow(section) {
+  const find = (select) => section.querySelectorAll(select);
+  const head = gsap.timeline({ defaults: { ease: 'power3.out' }, paused: true })
+    .from(find('.how-head .line > span'), { yPercent: 105, duration: 0.8 })
+    .from(find('.how-head .divider'), { scaleX: 0, duration: 0.7 }, '-=0.5')
+    .from(find('.how-head p'), { opacity: 0, y: 16, duration: 0.5 }, '-=0.4');
+
+  const along = matchMedia('(max-width: 767px)').matches ? 'scaleY' : 'scaleX';
+  const steps = [...find('.how-step')];
+  const button = section.querySelector('.how-action');
+  const journey = gsap.timeline({ defaults: { ease: 'power2.out' }, paused: true, delay: 0.2 });
+  const parts = [...find('.how-mark, .how-text, .how-link i, .how-link svg'), button];
+  steps.forEach((step) => {
+    journey.from(step.querySelector('.how-mark'), { opacity: 0, scale: 0.85, duration: 0.45 })
+      .from(step.querySelector('.how-text'), { opacity: 0, y: 12, duration: 0.4 }, '<0.1');
+    const link = step.querySelector('.how-link');
+    if (!link) return;
+    const [first, second] = link.querySelectorAll('i');
+    journey.from(first, { [along]: 0, duration: 0.22, ease: 'none' }, '-=0.2')
+      .from(link.querySelector('svg'), { opacity: 0, scale: 0, rotation: -90, duration: 0.3, ease: 'back.out(2)' })
+      .from(second, { [along]: 0, duration: 0.22, ease: 'none' }, '-=0.1');
+  });
+  journey.from(button, { opacity: 0, y: 14, duration: 0.45, clearProps: RESET }, '-=0.1');
+  // Once told, the story leaves no inline styles behind, so hovering and resizing work as styled.
+  journey.eventCallback('onComplete', () => gsap.set(parts, { clearProps: 'all' }));
+
+  // The middle step is the cue: on a phone it means most of the line is on screen.
+  const stops = [
+    whenSeen([section.querySelector('.how-head')], () => head.play()),
+    whenSeen([steps[1].querySelector('.how-mark')], () => journey.play()),
+  ];
+  const showAll = () => { head.progress(1); journey.progress(1); };
+  section.addEventListener('focusin', showAll);
+  return () => {
+    stops.forEach((stop) => stop());
+    section.removeEventListener('focusin', showAll);
+  };
+}
+
 /** Animate a freshly drawn page. Returns a function that undoes it all. */
 export function animatePage(view) {
   const mm = gsap.matchMedia();
@@ -89,7 +129,9 @@ export function animatePage(view) {
     const endStory = story ? animateStory(story) : undefined;
     const showcase = view.querySelector('.gallery');
     const endGallery = showcase ? animateGallery(showcase) : undefined;
-    const end = () => { endStory?.(); endGallery?.(); };
+    const how = view.querySelector('.how');
+    const endHow = how ? animateHow(how) : undefined;
+    const end = () => { endStory?.(); endGallery?.(); endHow?.(); };
 
     const items = gsap.utils.toArray(view.querySelectorAll(REVEAL));
     if (!items.length) return end;
