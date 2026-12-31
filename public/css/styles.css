@@ -353,11 +353,6 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 .flow-arrow.next { inset-inline-end: 6px; }
 .flow-controls { display: flex; justify-content: center; align-items: center; gap: 20px; margin-top: 4px; }
 .flow-controls .orb { width: 56px; height: 56px; }
-.flow-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 12px; }
-.dot { width: 26px; height: 24px; display: grid; place-items: center; border: 0; padding: 0; background: none; }
-.dot::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: rgb(98 28 51 / .2); transition: background .35s, transform .35s var(--ease); }
-.dot[aria-current=true]::before { background: var(--wine); transform: scale(1.1); }
-.flow-count { text-align: center; margin-top: 12px; font-size: .85rem; color: var(--muted); }
 @media (max-width: 1279px) {
   .flow-arrow { display: none; }
 }
@@ -387,11 +382,9 @@ html.locked { overflow: hidden; }
   .view-all { position: static; margin-top: 10px; font-size: 1.05rem; }
   .flow-controls { gap: 14px; }
   .flow-controls .orb { width: 46px; height: 46px; }
-  .dot { width: 20px; }
-  .dot::before { width: 8px; height: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb, .work-face, .work-shade, .work-info > *, .view-all .arrow, .dot::before { transition: none !important; }
+  .orb, .work-face, .work-shade, .work-info > *, .view-all .arrow { transition: none !important; }
 }
 
 /* ---------- Forms ---------- */

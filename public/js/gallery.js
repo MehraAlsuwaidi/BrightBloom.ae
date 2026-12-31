@@ -30,7 +30,6 @@ function picture({ media: src, title }) {
   return html`<video src="${poster ? src : `${src}#t=0.001`}" ${poster && html`poster="${poster}"`} aria-label="${title}" muted loop playsinline preload="none"></video>`;
 }
 
-const dot = (work, i) => html`<button type="button" class="dot" data-dot="${i}" aria-label="Show ${work.title}"></button>`;
 
 export function gallery() {
   const { works } = state.site;
@@ -72,9 +71,6 @@ export function gallery() {
             <button type="button" class="orb" data-flow-play></button>
             <button type="button" class="orb" data-step="1" aria-label="Next">${icon('next')}</button>
           </div>
-          ${works.length <= 12
-            ? html`<div class="flow-dots">${works.map(dot)}</div>`
-            : html`<p class="flow-count" data-count-of></p>`}
         </div>`}
     </section>`;
 }
@@ -101,8 +97,6 @@ export function startGallery(root) {
   const stage = flow.querySelector('.flow-stage');
   const cards = [...stage.querySelectorAll('.work')];
   const playButton = flow.querySelector('[data-flow-play]');
-  const dots = [...flow.querySelectorAll('[data-dot]')];
-  const counter = flow.querySelector('[data-count-of]');
   const n = cards.length;
   const way = lang === 'ar' ? -1 : 1; // in Arabic the next card waits on the left
 
@@ -154,8 +148,6 @@ export function startGallery(root) {
       if (card === watched && visible && !preview && !dragging && !reducedMotion()) video.play().catch(() => {});
       else video.pause();
     });
-    dots.forEach((dot, i) => dot.setAttribute('aria-current', i === now % works.length));
-    if (counter) counter.textContent = `${(now % works.length) + 1} / ${works.length}`;
   }
 
   // Autoplay waits while someone is looking closely, and always respects the pause button.
@@ -259,7 +251,6 @@ export function startGallery(root) {
     mark();
   });
   flow.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => goTo(target + Number(b.dataset.step))));
-  dots.forEach((dot) => dot.addEventListener('click', () => show(Number(dot.dataset.dot))));
   playButton.addEventListener('click', () => { playing = !playing; drawPlay(); schedule(); });
   flow.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
