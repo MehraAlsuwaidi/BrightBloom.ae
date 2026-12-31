@@ -132,9 +132,9 @@ export function order(root) {
                   <ul class="included" data-included></ul>
                 </div>
                 <div class="logo-samples" role="group" aria-label="Logo samples">
-                  ${[['logo-standard', 'Standard logo sample'], ['logo-custom', 'Custom logo sample']].map(([file, label]) => html`
+                  ${[['logo-standard', 'Standard logo sample'], ['logo-custom-ribbon', 'Custom logo sample']].map(([file, label]) => html`
                     <button type="button" class="logo-sample" data-sample="${file}" aria-haspopup="dialog">
-                      <img src="/assets/order/${file}.webp" alt="" loading="lazy" width="1200" height="${file === 'logo-custom' ? 856 : 900}">
+                      <img src="/assets/order/${file}.webp" alt="" loading="lazy" width="1200" height="${file === 'logo-standard' ? 900 : 800}">
                       <span>${label}</span>
                     </button>`)}
                   <dialog class="sample-view" data-sample-view aria-label="Logo sample">
