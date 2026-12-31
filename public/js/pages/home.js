@@ -1,5 +1,6 @@
 import { html, state, media, aed, lightbox, reducedMotion, isVideo } from '../core.js';
 import { gallery, startGallery, SPARKLE } from '../gallery.js';
+import { startFairydust } from '../fairydust.js';
 
 /** Timer for the carousel: autoplay, pause button, pause while touched or off screen. */
 function autoplay(region, button, step, ms) {
@@ -222,7 +223,6 @@ function story() {
               sizes="(max-width: 900px) 200vw, 1240px" width="1774" height="887" decoding="async" fetchpriority="high"
               alt="Two little sisters in burgundy dresses walking towards an arched burgundy door">
           </div>
-          <span class="glints" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         </div>
         <div class="story-copy">
           <img class="story-logo" src="/assets/logo-wine.png" width="720" height="459" alt="BrightBloom">
@@ -267,7 +267,9 @@ export function home(root) {
     ${contact()}`);
   startProducts(root);
   startStory(root);
-  return startGallery(root);
+  const endGallery = startGallery(root);
+  const endDust = startFairydust(root);
+  return () => { endGallery(); endDust(); };
 }
 
 export function work(root) {
