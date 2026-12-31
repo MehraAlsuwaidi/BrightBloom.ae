@@ -32,7 +32,7 @@ export function order(root) {
             <div class="plans">
               ${plan('package1', 'Essential', ['Personalised video', '2 characters', 'Standard logo'], aed(prices.package1))}
               ${plan('package2', 'Signature', ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'], aed(prices.package2))}
-              ${plan('package3', 'Luxury', ['Personalised video', '2 characters', 'Custom logo design', 'Standard digital card'], aed(prices.package3))}
+              ${plan('package3', 'Luxury', ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'], aed(prices.package3))}
               ${plan('custom', 'Custom', ['Choose your own services'], `From ${aed(Math.min(prices.customBase, prices.image, prices.customLogo))}`)}
             </div>
           </fieldset>

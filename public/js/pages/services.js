@@ -18,7 +18,7 @@ const TIERS = [
   { plan: 'package2', key: 'signature', name: 'Signature', logo: 'normal', card: true,
     items: ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'] },
   { plan: 'package3', key: 'luxury', name: 'Luxury', logo: 'custom', card: true,
-    items: ['Personalised video', '2 characters', 'Custom logo design', 'Standard digital card'] },
+    items: ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'] },
 ];
 
 let shown = false; // the entrance plays once a visit
