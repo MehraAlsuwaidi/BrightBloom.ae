@@ -254,11 +254,11 @@ const all = (...fns) => () => fns.forEach((fn) => fn && fn());
 export function home(root) {
   root.innerHTML = String(html`
     ${story()}
-    ${bento()}
     <section class="section">
       <div class="section-head"><h2>Recent work</h2><a href="/work">View all</a></div>
       ${carousel()}
     </section>
+    ${bento()}
     <section class="section">
       <div class="section-head"><h2>Ready-made designs</h2><a href="/shop">View all</a></div>
       ${products()}
