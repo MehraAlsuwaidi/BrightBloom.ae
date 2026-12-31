@@ -6,7 +6,7 @@ const icon = (path) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="t
 export const ICONS = {
   bell: icon('M6 17V11a6 6 0 0 1 12 0v6l2 2H4l2-2Zm4 4h4'),
   person: icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0'),
-  chevron: icon('m6 9 6 6 6-6'),
+  globe: icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18'),
   dashboard: icon('M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z'),
   orders: icon('M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2'),
   downloads: icon('M12 4v11m-5-5 5 5 5-5M5 20h14'),

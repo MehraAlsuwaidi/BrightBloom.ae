@@ -29,6 +29,7 @@ const MENU = [
   ['/work', 'Portfolio', /^\/work/],
 ];
 
+let iconBubble;
 function drawHeader() {
   const me = user();
   header.innerHTML = String(html`
@@ -38,22 +39,21 @@ function drawHeader() {
         html`<a href="${href}" ${pages.test(location.pathname) ? html`aria-current="page"` : ''}>${label}</a>`)}
     </nav>
     <div class="nav-side">
-      <button class="round lang" data-lang translate="no" lang="${lang === 'ar' ? 'en' : 'ar'}"
-        aria-label="${lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}">${lang === 'ar' ? 'EN' : 'ع'}</button>
+      <button class="round" data-lang
+        aria-label="${lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}" title="${lang === 'ar' ? 'English' : 'العربية'}">${ICONS.globe}</button>
       <button class="round bell" data-open="notes" aria-label="Notifications" aria-expanded="false">
         ${ICONS.bell}<span data-count hidden></span>
       </button>
-      <button class="account" data-open="account" aria-label="Account menu" aria-expanded="false">
-        <span class="avatar" translate="no">${me ? (me.name || me.email || '?').trim().charAt(0).toUpperCase() : ICONS.person}</span>
-        ${me && html`<span class="account-name" translate="no">${(me.name || me.email || me.phone).split(/[ @]/)[0]}</span>`}
-        ${ICONS.chevron}
-      </button>
+      <button class="round" data-open="account" aria-label="Account menu" aria-expanded="false">${ICONS.person}</button>
     </div>
     <div class="dropdown" data-menu="notes" hidden>
       ${!me && html`<p>Sign in to see your notifications.</p><a class="all" href="/login">Sign in</a>`}
     </div>
     <div class="dropdown account-menu" data-menu="account" hidden>${accountMenu(me)}</div>`);
-  attachBubble(header.querySelector('.links'));
+  attachBubble(header.querySelector('.links'), 'links', 'a', (row) => row.querySelector('a[aria-current]'));
+  // Rests on the open menu, else on the button for this page, else on the account button.
+  iconBubble = attachBubble(header.querySelector('.nav-side'), 'icons', '.round', (row) => row.querySelector('[aria-expanded="true"]')
+    || row.querySelector(location.pathname === '/notifications' ? '[data-open="notes"]' : '[data-open="account"]'));
 }
 
 async function pollNotifications() {
@@ -83,6 +83,7 @@ header.addEventListener('click', (event) => {
     closeMenus();
     box.hidden = !show;
     opener.setAttribute('aria-expanded', String(show));
+    iconBubble.moveTo(opener);
   }
   if (burger) {
     const open = !header.classList.contains('open');
@@ -97,6 +98,7 @@ const closeMenus = () => {
   header.classList.remove('open');
   header.querySelectorAll('.dropdown').forEach((box) => { box.hidden = true; });
   header.querySelectorAll('[aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  if (!header.querySelector('.nav-side:hover')) iconBubble?.settle();
 };
 document.addEventListener('click', (e) => { if (!header.contains(e.target)) closeMenus(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });

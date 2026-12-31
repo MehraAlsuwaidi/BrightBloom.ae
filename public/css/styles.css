@@ -74,9 +74,10 @@ main:focus { outline: none; }
 .nav-side { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 .nav .btn { white-space: nowrap; }
 .nav .burger { display: none; }
-.lang { font-weight: 700; font-size: .95rem; }
-.account { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 2px 4px; border-radius: 99px; font-weight: 600; color: var(--wine); }
-.account .icon { width: 18px; height: 18px; }
+/* The buttons on this side are bare icons: the glass bubble is their only surface. */
+.nav-side { position: relative; }
+.nav-side .round, .nav-side .round:hover { position: relative; z-index: 1; border-color: transparent; background: transparent; }
+.nav-side .icon { width: 21px; height: 21px; }
 .avatar { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--blush); color: var(--wine); font-weight: 700; }
 .avatar .icon { width: 20px; height: 20px; }
 .account-menu .who { display: flex; align-items: center; gap: 12px; padding: 8px 10px 14px; margin-bottom: 4px; border-bottom: 1px solid rgb(98 28 51 / .14); }
@@ -340,7 +341,6 @@ td select { padding: 6px 10px !important; }
   .nav .burger { display: grid; }
   .links { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 8px); flex-direction: column; padding: 10px; border-radius: 22px; background: rgb(255 248 249 / .98); box-shadow: var(--shadow); }
   .nav.open .links { display: flex; animation: drop .25s var(--ease); }
-  .account-name { display: none; }
   .plans, .fields, .checkout { grid-template-columns: 1fr; }
   .status-tabs { grid-template-columns: 1fr 1fr; }
   .checkout .frame { max-width: 220px; margin: auto; }
