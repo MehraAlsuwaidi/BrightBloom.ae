@@ -1,5 +1,6 @@
 // Shared helpers: safe HTML, API calls, state, navigation.
 import { holdScroll } from './smooth.js';
+import { lang } from './i18n.js';
 class Safe {
   constructor(value) { this.value = value; }
   toString() { return this.value; }
@@ -90,8 +91,8 @@ export function go(path, { replace = false } = {}) {
   dispatchEvent(new Event('bb:route'));
 }
 
-export const aed = (n) => `AED ${Number(n).toLocaleString('en-AE')}`;
-export const when = (iso) => new Date(iso).toLocaleString('en-GB', {
+export const aed = (n) => (lang === 'ar' ? `${Number(n).toLocaleString('en-AE')} د.إ` : `AED ${Number(n).toLocaleString('en-AE')}`);
+export const when = (iso) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
 });
 

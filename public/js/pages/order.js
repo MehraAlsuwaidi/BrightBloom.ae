@@ -59,7 +59,7 @@ export function order(root) {
               <label>Your name<input name="name" autocomplete="name" required maxlength="80" value="${draft.name || me?.name || ''}"></label>
               <label>Mobile number<input name="phone" type="tel" autocomplete="tel" required placeholder="050 123 4567" value="${draft.phone || me?.phone || ''}"></label>
               <label>Occasion<select name="occasion" required><option value="">Choose one</option>
-                ${occasions.map((o) => html`<option ${draft.occasion === o ? 'selected' : ''}>${o}</option>`)}</select></label>
+                ${occasions.map((o) => html`<option value="${o}" ${draft.occasion === o ? 'selected' : ''}>${o}</option>`)}</select></label>
               <label>Needed by (optional)<input name="neededBy" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${draft.neededBy || ''}"></label>
               <label class="wide">What should it say and show?<textarea name="brief" rows="5" required maxlength="2000" placeholder="Names, date, place, colours and the story you want.">${draft.brief || ''}</textarea></label>
               <label class="wide">Photos of the characters or your logo (up to 6)<input name="references" type="file" multiple accept="image/jpeg,image/png,image/webp">${!me && html`<small>Sign in first to attach photos.</small>`}</label>

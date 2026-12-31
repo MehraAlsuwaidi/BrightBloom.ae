@@ -1,4 +1,4 @@
-"""Header icon and favicon from the rose artwork (pink on a transparent background)."""
+"""Browser-tab icon from the rose artwork (pink on a transparent background)."""
 from PIL import Image, ImageDraw
 
 alpha = Image.open('public/assets/rose.webp').convert('RGBA').getchannel('A')
@@ -23,5 +23,4 @@ def badge(size):
     im.alpha_composite(rose, ((big - rose.width) // 2, (big - rose.height) // 2))
     return im.resize((size, size), Image.LANCZOS)
 
-badge(160).save('public/assets/rose-badge.png')
 badge(180).save('public/assets/icon.png')

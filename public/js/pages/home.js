@@ -265,7 +265,7 @@ export function home(root) {
 
 export function work(root) {
   root.innerHTML = String(html`
-    <section class="section"><h1>My work</h1><p class="lead">Vertical 9:16 videos and images. Tap one to see it full size.</p>
+    <section class="section"><h1>Portfolio</h1><p class="lead">Vertical 9:16 videos and images. Tap one to see it full size.</p>
       ${carousel()}${workGrid()}</section>`);
   startGrid(root);
   return startReel(root);
@@ -276,6 +276,33 @@ export function shop(root) {
     <section class="section"><h1>Ready-made designs</h1>
       <p class="lead">Buy a finished design and add your names. Need your own characters? <a href="/order">Order a custom one</a>.</p>
       ${products()}</section>`);
+  startProducts(root);
+}
+
+export function services(root) {
+  const { prices } = state.site;
+  const plans = [
+    ['Package 1', ['Video', '2 characters', 'Normal logo'], aed(prices.package1)],
+    ['Package 2', ['Video', '2 characters', 'Normal logo', 'Image'], aed(prices.package2)],
+    ['Custom', ['Video', '2 characters', 'Choose your logo and image'], `From ${aed(prices.customBase)}`],
+  ];
+  root.innerHTML = String(html`
+    <section class="section">
+      <h1>Services</h1>
+      <p class="lead">Choose a package, or build your own. Prices are in AED.</p>
+      <div class="plans">
+        ${plans.map(([title, items, price]) => html`
+          <article class="glass card service">
+            <h2 class="h3">${title}</h2><p class="price-big">${price}</p>
+            <ul>${items.map((i) => html`<li>${i}</li>`)}</ul>
+            <a class="btn" href="/order">Order now</a>
+          </article>`)}
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>Ready-made designs</h2><a href="/shop">View all</a></div>
+      ${products()}
+    </section>`);
   startProducts(root);
 }
 

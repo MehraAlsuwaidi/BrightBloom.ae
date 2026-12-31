@@ -141,11 +141,6 @@ export async function myOrders(root) {
   root.innerHTML = String(html`
     <section class="section narrow">
       <h1>My orders</h1>
-      <div class="glass card profile">
-        <form class="inline"><label>Your name<input name="name" value="${me.name}" maxlength="80" required></label><button class="btn small light">Save name</button></form>
-        <p>Signed in with ${me.email || me.phone}</p>
-        <button class="btn small light" data-signout>Sign out</button>
-      </div>
       ${!orders.length && html`<div class="empty glass"><p>You have no orders yet.</p><a class="btn" href="/order">Order now</a></div>`}
       ${orders.map((o) => html`
         <article class="glass card order-card">
@@ -162,15 +157,47 @@ export async function myOrders(root) {
     </section>`);
 
   root.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => payNow(b, b.dataset.pay)));
+}
+
+// ---------- My downloads ----------
+export async function downloads(root) {
+  if (!user()) return needSignIn('/downloads');
+  const { orders } = await api('/orders');
+  const ready = orders.filter((o) => o.released && o.deliveries.length);
+  root.innerHTML = String(html`
+    <section class="section narrow">
+      <h1>My downloads</h1>
+      <p class="lead">Your finished files appear here once an order is paid.</p>
+      ${!ready.length && html`<div class="empty glass"><p>No downloads yet.</p><a class="btn" href="/orders">Go to my orders</a></div>`}
+      ${ready.map((o) => html`
+        <article class="glass card order-card">
+          <header><h2 class="h3">${o.number}, ${o.details.title}</h2></header>
+          <div class="actions">${o.deliveries.map((f) => html`<a class="btn small" href="/api/files/${f.id}" download>Download ${f.name}</a>`)}</div>
+        </article>`)}
+    </section>`);
+}
+
+// ---------- Manage account ----------
+export function manageAccount(root) {
+  if (!user()) return needSignIn('/account');
+  const me = user();
+  root.innerHTML = String(html`
+    <section class="section narrow">
+      <h1>Manage account</h1>
+      <div class="glass card profile">
+        <form class="inline"><label>Your name<input name="name" value="${me.name}" maxlength="80" required></label><button class="btn small light">Save name</button></form>
+        <p>Signed in with ${me.email || me.phone}</p>
+      </div>
+    </section>`);
   root.querySelector('form').addEventListener('submit', (event) => {
     event.preventDefault();
     busy(event.target.querySelector('button'), async () => {
       await api('/me', { method: 'PATCH', body: Object.fromEntries(new FormData(event.target)) });
       await refreshSite();
       toast('Name saved.');
+      dispatchEvent(new Event('bb:route'));
     });
   });
-  root.querySelector('[data-signout]').addEventListener('click', signOut);
 }
 
 // ---------- Notifications page ----------

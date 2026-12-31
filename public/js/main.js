@@ -1,14 +1,17 @@
 import { html, state, user, api, refreshSite, when, reducedMotion, go } from './core.js';
-import { home, work, shop, faq, contactPage } from './pages/home.js';
+import { home, work, shop, faq, contactPage, services } from './pages/home.js';
 import { order, buy } from './pages/order.js';
-import { login, myOrders, notifications, paymentReturn, demoPay, signOut } from './pages/account.js';
+import { login, myOrders, notifications, paymentReturn, demoPay, signOut, downloads, manageAccount } from './pages/account.js';
 import { admin } from './pages/admin.js';
 import { animatePage } from './motion.js';
 import { attachBubble } from './bubble.js';
+import { accountMenu, ICONS } from './menu.js';
+import { lang, switchLang, startLanguage } from './i18n.js';
 import { startSmoothScroll, jumpToTop, glideTo } from './smooth.js';
 
 const ROUTES = [
-  [/^\/$/, home], [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
+  [/^\/$/, home], [/^\/services$/, services], [/^\/downloads$/, downloads], [/^\/account$/, manageAccount],
+  [/^\/work$/, work], [/^\/shop$/, shop], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
   [/^\/order$/, order], [/^\/buy\/(\d+)$/, buy], [/^\/login$/, login], [/^\/orders$/, myOrders],
   [/^\/notifications$/, notifications], [/^\/payment\/return$/, paymentReturn],
   [/^\/demo-pay\/(\w+)$/, demoPay], [/^\/admin(?:\/(\w+))?$/, admin],
@@ -19,31 +22,37 @@ const main = document.getElementById('main');
 let cleanup;
 let run = 0;
 
+// The three menu links, and the pages that belong to each.
+const MENU = [
+  ['/', 'Home', /^\/$/],
+  ['/services', 'Services', /^\/(services|order|shop|buy)/],
+  ['/work', 'Portfolio', /^\/work/],
+];
+
 function drawHeader() {
   const me = user();
-  const link = (href, label) =>
-    html`<a href="${href}" ${location.pathname === href ? html`aria-current="page"` : ''}>${label}</a>`;
   header.innerHTML = String(html`
-    <a class="brand" href="/" aria-label="BrightBloom home">
-      <img src="/assets/rose-badge.png" alt="" class="rose"><img src="/assets/wordmark-wine.png" alt="BrightBloom" class="word">
-    </a>
+    <button class="round burger" data-burger aria-label="Menu" aria-controls="menu" aria-expanded="false">☰</button>
     <nav class="links" id="menu" aria-label="Main">
-      ${link('/', 'Home')}${link('/work', 'My work')}${link('/shop', 'Ready-made')}${link('/faq', 'FAQs')}${link('/contact', 'Contact')}
-      ${me && link('/orders', 'My orders')}${me?.role === 'admin' && link('/admin', 'Admin')}
-      ${me && html`<button class="signout in-menu" data-signout>Sign out</button>`}
+      ${MENU.map(([href, label, pages]) =>
+        html`<a href="${href}" ${pages.test(location.pathname) ? html`aria-current="page"` : ''}>${label}</a>`)}
     </nav>
     <div class="nav-side">
-      ${me ? html`
-        <button class="round bell" data-bell aria-label="Notifications" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4l2-2Zm4 4h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span data-count hidden></span>
-        </button>
-        <button class="signout in-bar" data-signout>Sign out</button>`
-    : html`<a class="signin" href="/login">Sign in</a><a class="signin signup" href="/login?new=1">Sign up</a>`}
-      <a class="btn small" href="/order">Order now</a>
-      <button class="round burger" data-burger aria-label="Menu" aria-controls="menu" aria-expanded="false">☰</button>
+      <button class="round lang" data-lang translate="no" lang="${lang === 'ar' ? 'en' : 'ar'}"
+        aria-label="${lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}">${lang === 'ar' ? 'EN' : 'ع'}</button>
+      <button class="round bell" data-open="notes" aria-label="Notifications" aria-expanded="false">
+        ${ICONS.bell}<span data-count hidden></span>
+      </button>
+      <button class="account" data-open="account" aria-label="Account menu" aria-expanded="false">
+        <span class="avatar" translate="no">${me ? (me.name || me.email || '?').trim().charAt(0).toUpperCase() : ICONS.person}</span>
+        ${me && html`<span class="account-name" translate="no">${(me.name || me.email || me.phone).split(/[ @]/)[0]}</span>`}
+        ${ICONS.chevron}
+      </button>
     </div>
-    <div class="dropdown" data-dropdown hidden></div>`);
+    <div class="dropdown" data-menu="notes" hidden>
+      ${!me && html`<p>Sign in to see your notifications.</p><a class="all" href="/login">Sign in</a>`}
+    </div>
+    <div class="dropdown account-menu" data-menu="account" hidden>${accountMenu(me)}</div>`);
   attachBubble(header.querySelector('.links'));
 }
 
@@ -54,7 +63,7 @@ async function pollNotifications() {
   if (!data || !badge) return;
   badge.textContent = data.unread > 9 ? '9+' : data.unread;
   badge.hidden = !data.unread;
-  const box = header.querySelector('[data-dropdown]');
+  const box = header.querySelector('[data-menu="notes"]');
   box.innerHTML = String(html`
     ${data.items.slice(0, 5).map((n) => html`
       <a href="${n.link}" class="${n.read ? '' : 'unread'}" data-note="${n.id}"><b>${n.title}</b><span>${n.body}</span><time>${when(n.created_at)}</time></a>`)}
@@ -63,23 +72,30 @@ async function pollNotifications() {
 }
 
 header.addEventListener('click', (event) => {
-  const bell = event.target.closest('[data-bell]');
+  const opener = event.target.closest('[data-open]');
   const burger = event.target.closest('[data-burger]');
   const note = event.target.closest('[data-note]');
   if (event.target.closest('[data-signout]')) { closeMenus(); signOut(); }
-  if (bell) {
-    const box = header.querySelector('[data-dropdown]');
-    box.hidden = !box.hidden;
-    bell.setAttribute('aria-expanded', !box.hidden);
+  if (event.target.closest('[data-lang]')) switchLang();
+  if (opener) {
+    const box = header.querySelector(`[data-menu="${opener.dataset.open}"]`);
+    const show = box.hidden;
+    closeMenus();
+    box.hidden = !show;
+    opener.setAttribute('aria-expanded', String(show));
   }
-  if (burger) burger.setAttribute('aria-expanded', header.classList.toggle('open'));
+  if (burger) {
+    const open = !header.classList.contains('open');
+    closeMenus();
+    header.classList.toggle('open', open);
+    burger.setAttribute('aria-expanded', String(open));
+  }
   if (note) api('/notifications/read', { method: 'POST', body: { id: Number(note.dataset.note) } }).catch(() => {});
 });
 
 const closeMenus = () => {
   header.classList.remove('open');
-  const box = header.querySelector('[data-dropdown]');
-  if (box) box.hidden = true;
+  header.querySelectorAll('.dropdown').forEach((box) => { box.hidden = true; });
   header.querySelectorAll('[aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
 };
 document.addEventListener('click', (e) => { if (!header.contains(e.target)) closeMenus(); });
@@ -139,6 +155,7 @@ document.addEventListener('click', (event) => {
 addEventListener('popstate', route);
 addEventListener('bb:route', route);
 
+startLanguage();
 startSmoothScroll();
 
 try {
@@ -149,7 +166,7 @@ try {
   float.hidden = false;
   document.getElementById('footer').innerHTML = String(html`
     <p>BrightBloom, United Arab Emirates</p>
-    <p><a href="${instagram}" target="_blank" rel="noopener">Instagram</a> <a href="/faq">FAQs</a> <a href="/contact">Contact</a> <a href="/privacy">Privacy policy</a></p>
+    <p><a href="/services">Services</a> <a href="/work">Portfolio</a> <a href="/shop">Ready-made</a> <a href="${instagram}" target="_blank" rel="noopener">Instagram</a> <a href="/faq">FAQs</a> <a href="/contact">Contact</a> <a href="/privacy">Privacy policy</a></p>
     ${demo && html`<p class="demo">Demo mode: sign-in and payments are simulated.</p>`}`);
   await route();
   setInterval(() => { if (!document.hidden) pollNotifications(); }, 45_000);

@@ -1,13 +1,14 @@
 import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, refreshSite, isVideo, uploadFile } from '../core.js';
+import { t } from '../i18n.js';
 
 const TABS = [
-  ['orders', 'Orders'], ['slides', 'Hero slides'], ['works', 'Portfolio'], ['products', 'Products'],
+  ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['slides', 'Hero slides'], ['works', 'Portfolio'], ['products', 'Products'],
   ['faqs', 'FAQs'], ['users', 'Accounts'], ['settings', 'Settings'],
 ];
 let orderFilter = 'pending';
 const reload = () => dispatchEvent(new Event('bb:route'));
 
-export async function admin(root, [tab = 'orders']) {
+export async function admin(root, [tab = 'dashboard']) {
   if (!user()) return needSignIn(`/admin/${tab}`);
   if (user().role !== 'admin') return go('/', { replace: true });
   root.innerHTML = String(html`
@@ -19,10 +20,27 @@ export async function admin(root, [tab = 'orders']) {
       <div data-body></div>
     </section>`);
   const body = root.querySelector('[data-body]');
-  if (tab === 'orders') await ordersTab(body);
+  if (tab === 'dashboard') await dashboardTab(body);
+  else if (tab === 'orders') await ordersTab(body);
   else if (tab === 'users') await usersTab(body);
   else if (tab === 'settings') settingsTab(body);
   else if (FORMS[tab]) await contentTab(body, tab);
+}
+
+// ---------- Dashboard ----------
+async function dashboardTab(body) {
+  const [{ orders }, { users }] = await Promise.all([api('/admin/orders'), api('/admin/users')]);
+  const sales = orders.filter((o) => o.released).reduce((sum, o) => sum + o.total, 0);
+  const tiles = [
+    ...Object.entries(state.site.statuses).map(([key, label]) => [orders.filter((o) => o.status === key).length, label, key]),
+    [aed(sales), 'Paid sales'], [users.length, 'Accounts'],
+  ];
+  body.innerHTML = String(html`<div class="status-tabs">
+    ${tiles.map(([value, label, status]) => html`
+      <a class="status-tab glass" href="${label === 'Accounts' ? '/admin/users' : '/admin/orders'}" ${status ? html`data-status="${status}"` : ''}>
+        <strong>${value}</strong><span>${label}</span></a>`)}
+  </div>`);
+  body.querySelectorAll('[data-status]').forEach((a) => a.addEventListener('click', () => { orderFilter = a.dataset.status; }));
 }
 
 // ---------- Orders ----------
@@ -52,7 +70,7 @@ async function ordersTab(body) {
             ${o.details.neededBy && html`<div><dt>Needed by</dt><dd>${o.details.neededBy}</dd></div>`}
             ${o.details.characters && html`<div><dt>Characters</dt><dd>${o.details.characters}</dd></div>`}
           </dl>
-          <p class="breakdown">${o.details.lines.map((l) => `${l.label}: ${l.amount ? aed(l.amount) : 'included'}`).join(', ')}</p>
+          <p class="breakdown">${o.details.lines.map((l) => `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}`).join(t(', '))}</p>
           ${o.details.brief && html`<p class="note">${o.details.brief}</p>`}
           <div class="actions">
             ${o.references.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>Photo: ${f.name}</a>`)}
@@ -88,7 +106,7 @@ async function ordersTab(body) {
         reload();
       }));
       card.querySelector('[data-paid]')?.addEventListener('click', (event) => {
-        if (!confirm('Mark this order as paid? Do this only if you received the money outside Ziina.')) return;
+        if (!confirm(t('Mark this order as paid? Do this only if you received the money outside Ziina.'))) return;
         busy(event.target, async () => { await api(`/admin/orders/${id}/paid`, { method: 'POST' }); reload(); });
       });
     });
@@ -175,7 +193,7 @@ async function contentTab(body, kind) {
       });
     });
     el.querySelector('[data-delete]')?.addEventListener('click', (event) => {
-      if (!confirm(`Delete this ${spec.one}? This cannot be undone.`)) return;
+      if (!confirm(t(`Delete this ${spec.one}? This cannot be undone.`))) return;
       busy(event.target, async () => {
         await api(`/admin/content/${kind}/${id}`, { method: 'DELETE' });
         await refreshSite();
@@ -211,7 +229,7 @@ async function usersTab(body) {
     reload();
   });
   body.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', () => {
-    if (s.value === 'admin' && !confirm('Give this person full admin access?')) return reload();
+    if (s.value === 'admin' && !confirm(t('Give this person full admin access?'))) return reload();
     patch(s, { role: s.value });
   }));
   body.querySelectorAll('[data-block]').forEach((b) => b.addEventListener('click', () => patch(b, { blocked: b.dataset.block === 'true' })));
