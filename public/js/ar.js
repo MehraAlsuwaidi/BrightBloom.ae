@@ -29,7 +29,9 @@ export const PHRASES = {
   'Send Your Request': 'أرسل طلبك', 'Choose a service and share your details.': 'اختر الخدمة وشاركنا التفاصيل.',
   'Receive Confirmation': 'استلم التأكيد', 'We review your request and notify you once approved.': 'نراجع طلبك ونخبرك فور الموافقة عليه.',
   'Pay & Download': 'ادفع ونزّل', 'Complete your payment and download your creation.': 'أكمل الدفع ونزّل تصميمك.',
-  'Order Now': 'اطلب الآن', 'Short description (optional)': 'وصف قصير (اختياري)',
+  'Order Now': 'اطلب الآن', 'Still have a question?': 'ما زال لديك سؤال؟', 'Chat on WhatsApp': 'راسلنا على واتساب', 'Frequently Asked Questions': 'الأسئلة الشائعة',
+  'Ordering': 'الطلب', 'Payment': 'الدفع', 'Characters': 'الشخصيات', 'File sizes': 'المقاسات', 'Delivery': 'التسليم',
+  'Previous question': 'السؤال السابق', 'Next question': 'السؤال التالي', 'Question topics': 'مواضيع الأسئلة', 'Tab name on the home page (optional)': 'اسم التبويب في الصفحة الرئيسية (اختياري)', 'Short description (optional)': 'وصف قصير (اختياري)',
 
   // The storybook section at the top of the home page
   'Turning Your Special Moments': 'نحوّل لحظاتكم المميزة', into: 'إلى', 'Beautiful Stories.': 'قصص جميلة.',

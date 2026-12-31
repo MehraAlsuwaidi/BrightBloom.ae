@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS products (
   media TEXT NOT NULL, delivery_file TEXT, delivery_name TEXT,
   active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS faqs (
-  id INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL,
+  id INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL, topic TEXT NOT NULL DEFAULT '',
   active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS orders (
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 `;
 
 // Columns added after sites were already running. "CREATE TABLE IF NOT EXISTS" leaves old tables as they are.
-const ADDED = [['works', 'description', "TEXT NOT NULL DEFAULT ''"]];
+const ADDED = [['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
 async function addColumns(client) {
   for (const [table, column, type] of ADDED) {

@@ -1,6 +1,7 @@
 import { html, state, media, aed, lightbox, reducedMotion, isVideo } from '../core.js';
 import { gallery, startGallery, SPARKLE } from '../gallery.js';
 import { startFairydust } from '../fairydust.js';
+import { faqLetter, startFaq } from '../letter.js';
 
 /** Timer for the carousel: autoplay, pause button, pause while touched or off screen. */
 function autoplay(region, button, step, ms) {
@@ -262,15 +263,12 @@ export function home(root) {
     ${story()}
     ${gallery()}
     ${howToOrder()}
-    <section class="section narrow">
-      <div class="section-head"><h2>Questions people ask</h2></div>
-      ${faqList()}
-    </section>
-    ${contact()}`);
+    ${faqLetter()}`);
   startStory(root);
   const endGallery = startGallery(root);
   const endDust = startFairydust(root);
-  return () => { endGallery(); endDust(); };
+  const endFaq = startFaq(root);
+  return () => { endGallery(); endDust(); endFaq(); };
 }
 
 export function work(root) {

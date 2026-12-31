@@ -118,7 +118,7 @@ async function ordersTab(body) {
 const FORMS = {
   works: { one: 'work', media: true, fields: [['title', 'Title', 'input', 120], ['description', 'Short description (optional)', 'textarea', 200]] },
   products: { one: 'product', media: true, price: true, fields: [['title', 'Name', 'input', 120], ['description', 'Description', 'textarea', 500]] },
-  faqs: { one: 'question', fields: [['question', 'Question', 'input', 200], ['answer', 'Answer', 'textarea', 2000]] },
+  faqs: { one: 'question', fields: [['question', 'Question', 'input', 200], ['answer', 'Answer', 'textarea', 2000], ['topic', 'Tab name on the home page (optional)', 'input', 24]] },
 };
 
 /** Resolve to an error message if the chosen picture or video is not 9:16. */

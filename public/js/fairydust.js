@@ -233,3 +233,161 @@ export function startFairydust(root) {
     canvas.remove();
   };
 }
+
+/**
+ * Dust around the letter and its envelope: it hugs the paper's edges, the roses, the ribbon and the
+ * seal, keeps clear of the words, and stirs when the letter moves.
+ */
+export function startLetterDust(scene, stage) {
+  const none = { burst() {}, stop() {} };
+  if (reducedMotion()) return none;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'letter-dust';
+  canvas.setAttribute('aria-hidden', 'true');
+  scene.append(canvas);
+  const ink = canvas.getContext('2d');
+  const crisp = COLOURS.map((c) => sprite(c, false));
+  const soft = COLOURS.map((c) => sprite(c, true));
+  const EDGE = 44; // how far the canvas reaches past the stage
+  const REACH_HERE = 100;
+  // Places on the stage, as fractions of its width and height.
+  const SPOTS = [
+    { share: 0.22, x: 0.5, y: 0.01, rx: 0.46, ry: 0.07 }, // the top edge of the paper
+    { share: 0.14, x: 0.11, y: 0.16, rx: 0.09, ry: 0.18 }, // the roses
+    { share: 0.14, x: 0.89, y: 0.16, rx: 0.09, ry: 0.18 },
+    { share: 0.1, x: 0.02, y: 0.5, rx: 0.06, ry: 0.42 },
+    { share: 0.1, x: 0.98, y: 0.5, rx: 0.06, ry: 0.42 },
+    { share: 0.16, x: 0.45, y: 0.86, rx: 0.4, ry: 0.1 }, // the ribbon
+    { share: 0.14, x: 0.76, y: 0.8, rx: 0.1, ry: 0.18 }, // the seal
+  ];
+
+  let width = 0;
+  let height = 0;
+  let motes = [];
+  let sparks = [];
+  let small;
+  let frame = 0;
+  let last = 0;
+  let clock = 0;
+  let seen = false;
+  const pointer = { x: 0, y: 0, at: -Infinity };
+
+  const place = (p) => ({ x: stage.offsetLeft + p.x * stage.offsetWidth + EDGE, y: stage.offsetTop + p.y * stage.offsetHeight + EDGE });
+  /** 0 over the words, 1 well away from them. */
+  function clear(x, y) {
+    const u = (x - EDGE - stage.offsetLeft) / stage.offsetWidth;
+    const v = (y - EDGE - stage.offsetTop) / stage.offsetHeight;
+    return clamp01(Math.max(Math.abs(u - 0.5) - 0.28, Math.abs(v - 0.4) - 0.3) * 18);
+  }
+
+  function fill() {
+    const total = small ? 14 : 34;
+    motes = SPOTS.flatMap((spot) => Array.from({ length: Math.max(1, Math.round(total * spot.share)) }, () => {
+      const near = Math.random() < 0.22;
+      return {
+        home: within(spot), near,
+        colour: [0, GOLD, GOLD, GOLD, 2, 3][Math.floor(random(0, 6))],
+        size: near ? random(2.2, 3) : random(0.8, 2.3),
+        alpha: near ? random(0.3, 0.5) : random(0.25, 0.55),
+        swayX: random(5, 18), swayY: random(5, 15),
+        periodX: random(8, 18), periodY: random(8, 18),
+        phaseX: random(0, 7), phaseY: random(0, 7),
+        blink: random(2, 5), offset: random(0, 9), pushX: 0, pushY: 0,
+      };
+    }));
+  }
+
+  function burst() {
+    for (let i = small ? 6 : 14; i > 0 && sparks.length < 24; i -= 1) {
+      const side = Math.random();
+      const from = place(side < 0.7 ? { x: random(0.08, 0.92), y: random(-0.02, 0.05) } : { x: side < 0.85 ? 0.05 : 0.95, y: random(0.05, 0.6) });
+      sparks.push({ x: from.x, y: from.y, vx: random(-14, 14), vy: random(-20, -4), age: -random(0, 0.45), life: random(1.4, 2.8), size: random(0.8, 2.3) });
+    }
+  }
+
+  function dot(image, x, y, size, alpha) {
+    const strength = Math.min(0.55, alpha) * clear(x, y) * clamp01(Math.min(x, y, width - x, height - y) / 24);
+    if (strength < 0.01) return;
+    ink.globalAlpha = strength;
+    ink.drawImage(image, x - size * 1.5, y - size * 1.5, size * 3, size * 3);
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    clock += dt;
+    ink.clearRect(0, 0, width, height);
+    const awake = clock - pointer.at < 2;
+    for (const m of motes) {
+      const home = place(m.home);
+      let x = home.x + m.swayX * Math.sin((clock / m.periodX) * Math.PI * 2 + m.phaseX);
+      let y = home.y + m.swayY * Math.cos((clock / m.periodY) * Math.PI * 2 + m.phaseY);
+      const dx = x - pointer.x;
+      const dy = y - pointer.y;
+      const apart = Math.hypot(dx, dy) || 1;
+      const shove = awake && apart < REACH_HERE ? (1 - apart / REACH_HERE) ** 2 * 40 : 0;
+      m.pushX = approach(m.pushX, (dx / apart) * shove, shove ? 3 : 1.1, dt);
+      m.pushY = approach(m.pushY, (dy / apart) * shove, shove ? 3 : 1.1, dt);
+      x += m.pushX;
+      y += m.pushY;
+      // A slow twinkle once in a while, each mote in its own time.
+      const through = ((clock + m.offset) % (m.blink + 6)) / m.blink;
+      const twinkle = through < 1 ? Math.sin(through * Math.PI) ** 2 : 0;
+      dot((m.near ? soft : crisp)[m.colour], x, y, m.size * (1 + twinkle * 0.25), m.alpha * (0.85 + twinkle * 0.45));
+    }
+    sparks = sparks.filter((s) => s.age < s.life);
+    for (const s of sparks) {
+      s.age += dt;
+      if (s.age < 0) continue;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      dot(soft[GOLD], s.x, s.y, s.size, 0.55 * Math.sin(clamp01(s.age / s.life) * Math.PI));
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  const run = () => {
+    const wanted = seen && !document.hidden;
+    if (wanted && !frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    if (!wanted && frame) { cancelAnimationFrame(frame); frame = 0; }
+  };
+
+  function size() {
+    width = scene.offsetWidth + EDGE * 2;
+    height = scene.offsetHeight + EDGE * 2;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    canvas.style.left = canvas.style.top = `${-EDGE}px`;
+    ink.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (small !== innerWidth < 768) { small = innerWidth < 768; fill(); }
+  }
+
+  const move = (e) => {
+    const box = canvas.getBoundingClientRect();
+    pointer.x = e.clientX - box.left;
+    pointer.y = e.clientY - box.top;
+    pointer.at = clock;
+  };
+  scene.addEventListener('pointermove', move, { passive: true });
+  scene.addEventListener('pointerdown', move, { passive: true });
+  const resized = new ResizeObserver(size);
+  resized.observe(scene);
+  const watched = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
+  watched.observe(scene);
+  document.addEventListener('visibilitychange', run);
+
+  return {
+    burst,
+    stop() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      seen = false;
+      resized.disconnect();
+      watched.disconnect();
+      document.removeEventListener('visibilitychange', run);
+      canvas.remove();
+    },
+  };
+}

@@ -8,7 +8,7 @@ const CONTENT = {
   slides: { text: { word: 24, subtitle: 200 }, required: ['word'], media: true },
   works: { text: { title: 120, description: 200 }, required: ['title'], media: true },
   products: { text: { title: 120, description: 500 }, required: ['title'], media: true, price: true },
-  faqs: { text: { question: 200, answer: 2000 }, required: ['question', 'answer'] },
+  faqs: { text: { question: 200, answer: 2000, topic: 24 }, required: ['question', 'answer'] },
 };
 
 export function adminRoutes({ db, orders, uploads, storage }) {

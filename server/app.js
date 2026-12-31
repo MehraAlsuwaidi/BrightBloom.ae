@@ -96,7 +96,7 @@ export function createApp(config) {
       db.all('SELECT id, word, subtitle, media FROM slides WHERE active = 1 ORDER BY sort, id'),
       db.all('SELECT id, title, description, media FROM works WHERE active = 1 ORDER BY sort, id'),
       db.all('SELECT id, title, description, price, media FROM products WHERE active = 1 ORDER BY sort, id'),
-      db.all('SELECT id, question, answer FROM faqs WHERE active = 1 ORDER BY sort, id'),
+      db.all('SELECT id, question, answer, topic FROM faqs WHERE active = 1 ORDER BY sort, id'),
     ]);
     res.json({
       user: publicUser(req.user),
