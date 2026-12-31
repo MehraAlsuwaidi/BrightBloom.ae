@@ -1,25 +1,6 @@
 import { html, state, media, aed, lightbox, reducedMotion, isVideo } from '../core.js';
 
-// ---------- Hero: one large word with a fan of 9:16 cards cutting through it ----------
-function hero() {
-  const slides = state.site.slides;
-  if (!slides.length) return html``;
-  return html`
-    <section class="hero" aria-roledescription="carousel" aria-label="Featured">
-      <h1 class="giant" data-word></h1>
-      <div class="fan" data-fan>
-        ${slides.map((s, i) => html`<figure class="fan-card" data-i="${i}">${media(s.media, s.word)}</figure>`)}
-      </div>
-      <div class="hero-foot">
-        <div class="hero-controls" ${slides.length < 2 ? 'hidden' : ''}>
-          ${slides.map((s, i) => html`<button class="dot" data-dot="${i}" aria-label="Show ${s.word}"></button>`)}
-          <button class="round" data-hero-play></button>
-        </div>
-      </div>
-    </section>`;
-}
-
-/** Timer shared by both carousels: autoplay, pause button, pause while touched or off screen. */
+/** Timer for the carousel: autoplay, pause button, pause while touched or off screen. */
 function autoplay(region, button, step, ms) {
   let playing = !reducedMotion();
   let held = false;
@@ -53,32 +34,6 @@ const playOnly = (cards, active) => cards.forEach((card, i) => {
   if (i === active && !reducedMotion()) video.play().catch(() => {});
   else video.pause();
 });
-
-function startHero(root) {
-  const section = root.querySelector('.hero');
-  if (!section) return () => {};
-  const slides = state.site.slides;
-  const cards = [...section.querySelectorAll('.fan-card')];
-  const word = section.querySelector('[data-word]');
-  let at = 0;
-  const show = (i) => {
-    at = (i + slides.length) % slides.length;
-    cards.forEach((card, n) => { card.dataset.pos = Math.min((n - at + slides.length) % slides.length, 3); });
-    word.textContent = slides[at].word;
-    // Longer words are set smaller so they stay on one line.
-    word.style.setProperty('--letters', Math.max(slides[at].word.length, 6));
-    word.classList.remove('swap');
-    void word.offsetWidth;
-    word.classList.add('swap');
-    section.querySelectorAll('[data-dot]').forEach((d, n) => d.setAttribute('aria-current', n === at));
-    playOnly(cards, at);
-  };
-  show(0);
-  const step = (d) => show(at + d);
-  section.querySelectorAll('[data-dot]').forEach((d) => d.addEventListener('click', () => show(Number(d.dataset.dot))));
-  swipe(section.querySelector('[data-fan]'), step);
-  return autoplay(section, section.querySelector('[data-hero-play]'), step, 5000).stop;
-}
 
 // ---------- Work carousel ----------
 function carousel() {
@@ -227,7 +182,7 @@ function contact() {
     </section>`;
 }
 
-// ---------- The storybook section under the hero: About, then what we do ----------
+// ---------- The storybook section at the top: About, then what we do ----------
 const SPARKLE = 'M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z';
 const lineIcon = (path) => html`<svg class="offer-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 
@@ -264,7 +219,7 @@ function story() {
         <div class="story-art">
           <div class="story-art-in">
             <img src="/assets/story/sisters.webp" srcset="/assets/story/sisters-1000.webp 1000w, /assets/story/sisters.webp 1774w"
-              sizes="(max-width: 900px) 200vw, 1240px" width="1774" height="887" decoding="async"
+              sizes="(max-width: 900px) 200vw, 1240px" width="1774" height="887" decoding="async" fetchpriority="high"
               alt="Two little sisters in burgundy dresses walking towards an arched burgundy door">
           </div>
           <span class="glints" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -272,10 +227,10 @@ function story() {
         <div class="story-copy">
           <img class="story-logo" src="/assets/logo-wine.png" width="720" height="459" alt="BrightBloom">
           <div class="divider" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg></div>
-          <h2 id="story-title">
+          <h1 id="story-title">
             <span class="line"><span>Turning Your Special Moments</span></span>
             <span class="line"><span>into <em>Beautiful Stories.</em></span></span>
-          </h2>
+          </h1>
           <p>At BrightBloom, we bring life’s most precious moments to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations.</p>
           <p>Inspired by real people and genuine emotions, every creation is uniquely designed to tell your story in a memorable and meaningful way.</p>
         </div>
@@ -298,14 +253,8 @@ const all = (...fns) => () => fns.forEach((fn) => fn && fn());
 
 export function home(root) {
   root.innerHTML = String(html`
-    ${hero()}
     ${story()}
     ${bento()}
-    <section class="section narrow">
-      <h2>What BrightBloom does</h2>
-      <p>We make custom vertical (9:16) videos and images with your characters and logo. On this website you can see our work, price an order in AED, send a request, buy ready-made designs and download your finished files.</p>
-      <p>Signing in with Google or your mobile number lets us save your orders, show their status and notify you about them. From Google we receive only your name and email address. <a href="/privacy">Read the privacy policy</a>.</p>
-    </section>
     <section class="section">
       <div class="section-head"><h2>Recent work</h2><a href="/work">View all</a></div>
       ${carousel()}
@@ -321,7 +270,7 @@ export function home(root) {
     ${contact()}`);
   startProducts(root);
   startStory(root);
-  return all(startHero(root), startReel(root));
+  return startReel(root);
 }
 
 export function work(root) {

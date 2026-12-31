@@ -11,7 +11,6 @@ export const ICONS = {
   orders: icon('M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2'),
   downloads: icon('M12 4v11m-5-5 5 5 5-5M5 20h14'),
   settings: icon('M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4'),
-  slides: icon('M3 6h18v12H3zM8 6v12M16 6v12'),
   works: icon('M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'),
   products: icon('M12 3l8 4v10l-8 4-8-4V7l8-4Zm0 8 8-4M12 11 4 7m8 4v10'),
   faqs: icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.500-11.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .900-1 1.700M12 17v.01'),
@@ -22,7 +21,7 @@ export const ICONS = {
 
 const CUSTOMER = [['/orders', 'My orders', 'orders'], ['/downloads', 'My downloads', 'downloads'], ['/account', 'Manage account', 'settings']];
 const ADMIN = [
-  ['/admin', 'Dashboard', 'dashboard'], ['/admin/orders', 'Orders', 'orders'], ['/admin/slides', 'Hero slides', 'slides'],
+  ['/admin', 'Dashboard', 'dashboard'], ['/admin/orders', 'Orders', 'orders'], 
   ['/admin/works', 'Portfolio', 'works'], ['/admin/products', 'Products', 'products'], ['/admin/faqs', 'FAQs', 'faqs'],
   ['/admin/users', 'Accounts', 'users'], ['/admin/settings', 'Settings', 'settings'], ['/account', 'Manage account', 'person'],
 ];

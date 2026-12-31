@@ -19,10 +19,6 @@ export const PHRASES = {
   'Vertical 9:16 videos and images. Tap one to see it full size.': 'فيديوهات وصور عمودية 9:16. اضغط على أي منها لعرضه بالحجم الكامل.',
   'Ready-made designs': 'تصاميم جاهزة', 'Buy design': 'اشترِ التصميم', 'Buy a finished design and add your names. Need your own characters?': 'اشترِ تصميماً جاهزاً وأضف أسماءكم. تريد شخصياتك الخاصة؟',
   'Order a custom one': 'اطلب تصميماً مخصصاً', 'Ready-made designs are coming soon. You can order a custom one now.': 'التصاميم الجاهزة قريباً. يمكنك طلب تصميم مخصص الآن.', 'New work is coming soon.': 'أعمال جديدة قريباً.',
-  'What BrightBloom does': 'ماذا تقدم برايت بلوم',
-  'We make custom vertical (9:16) videos and images with your characters and logo. On this website you can see our work, price an order in AED, send a request, buy ready-made designs and download your finished files.': 'نصمم فيديوهات وصوراً عمودية (9:16) مخصصة بشخصياتك وشعارك. في هذا الموقع يمكنك مشاهدة أعمالنا وحساب سعر طلبك بالدرهم وإرساله وشراء تصاميم جاهزة وتنزيل ملفاتك النهائية.',
-  'Signing in with Google or your mobile number lets us save your orders, show their status and notify you about them. From Google we receive only your name and email address.': 'تسجيل الدخول عبر جوجل أو رقم هاتفك يتيح لنا حفظ طلباتك وعرض حالتها وإشعارك بها. لا نستلم من جوجل سوى اسمك وبريدك الإلكتروني.',
-  'Read the privacy policy': 'اقرأ سياسة الخصوصية',
   'Questions people ask': 'أسئلة يطرحها العملاء', 'Frequently asked questions': 'الأسئلة الشائعة',
   'Package 2, with image': 'الباقة 2 مع صورة', 'Package 1': 'الباقة 1', 'Package 2': 'الباقة 2', Custom: 'مخصص', 'Custom, from': 'مخصص، يبدأ من',
   'Your people, drawn into a story made to be shared.': 'أحبابك في قصة مرسومة تستحق المشاركة.',
@@ -30,7 +26,7 @@ export const PHRASES = {
   'We approve it': 'نوافق عليه', 'You get a notification.': 'يصلك إشعار.', 'Pay and download': 'ادفع ونزّل', 'Pay with Ziina, then save your files.': 'ادفع عبر زينة ثم احفظ ملفاتك.',
   'Tell us your idea': 'أخبرنا بفكرتك', 'Ask about a date, a design or a price. We reply on WhatsApp.': 'اسأل عن موعد أو تصميم أو سعر. نرد عبر واتساب.',
 
-  // The storybook section under the hero
+  // The storybook section at the top of the home page
   'Turning Your Special Moments': 'نحوّل لحظاتكم المميزة', into: 'إلى', 'Beautiful Stories.': 'قصص جميلة.',
   'At BrightBloom, we bring life’s most precious moments to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations.': 'في برايت بلوم نحيي أغلى لحظات الحياة برسوم متحركة مخصصة ورسومات مصممة خصيصاً ودعوات رقمية متقنة.',
   'Inspired by real people and genuine emotions, every creation is uniquely designed to tell your story in a memorable and meaningful way.': 'نستلهم من أشخاص حقيقيين ومشاعر صادقة، ونصمم كل عمل ليحكي قصتكم بطريقة لا تُنسى وذات معنى.',

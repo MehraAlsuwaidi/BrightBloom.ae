@@ -2,7 +2,7 @@ import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, 
 import { t } from '../i18n.js';
 
 const TABS = [
-  ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['slides', 'Hero slides'], ['works', 'Portfolio'], ['products', 'Products'],
+  ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['works', 'Portfolio'], ['products', 'Products'],
   ['faqs', 'FAQs'], ['users', 'Accounts'], ['settings', 'Settings'],
 ];
 let orderFilter = 'pending';
@@ -114,9 +114,8 @@ async function ordersTab(body) {
   draw();
 }
 
-// ---------- Hero slides, portfolio, products, FAQs ----------
+// ---------- Portfolio, products, FAQs ----------
 const FORMS = {
-  slides: { one: 'slide', media: true, fields: [['word', 'Headline word', 'input', 24]] },
   works: { one: 'work', media: true, fields: [['title', 'Title', 'input', 120]] },
   products: { one: 'product', media: true, price: true, fields: [['title', 'Name', 'input', 120], ['description', 'Description', 'textarea', 500]] },
   faqs: { one: 'question', fields: [['question', 'Question', 'input', 200], ['answer', 'Answer', 'textarea', 2000]] },

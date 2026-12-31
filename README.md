@@ -43,7 +43,7 @@ Nobody can sign in, including you, until Google or Twilio is filled in.
 1. In Google Cloud, add your site address to the OAuth client's **Authorised JavaScript origins**.
 2. If you use your own domain, set `PUBLIC_URL` to it.
 3. In the admin view, under **Settings**, enter your real WhatsApp number.
-4. Replace the sample slides, portfolio pieces and products with your own.
+4. Replace the sample portfolio pieces and products with your own.
    Ready-made products need a download file, or you deliver each order by hand.
 5. Optional: register `https://YOUR-SITE/api/ziina/webhook` as a webhook in Ziina.
 6. Upload one video, place one Ziina test payment and check the order shows as paid.
