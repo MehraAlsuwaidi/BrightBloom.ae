@@ -4,6 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BrightBloom — custom 9:16 videos and images in the UAE</title>
+  <link rel="preload" as="image" href="/assets/services/essential.webp">
+  <!-- The loading screen's look travels with the page, so it is there from the first paint. -->
+  <style>
+    html { background: #ecc3cb; }
+    html.loading, html.loading body { overflow: hidden; }
+    #loader { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px;
+      background: radial-gradient(60vmax 50vmax at 0% 0%, #fbe3e6, transparent 70%), radial-gradient(55vmax 55vmax at 100% 10%, #d99aad, transparent 70%),
+        radial-gradient(45vmax 45vmax at 50% 50%, #fbecee, transparent 75%), #ecc3cb;
+      /* If the scripts never arrive, the page underneath is shown anyway. */
+      animation: bl-give-up 0s 12s forwards; }
+    @keyframes bl-give-up { to { visibility: hidden; pointer-events: none; } }
+    #loader canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .bl-flower { position: relative; width: clamp(150px, 13vw, 195px); aspect-ratio: 1; }
+    .bl-flower > svg:first-child { display: block; width: 100%; height: 100%; overflow: visible; }
+    .bl-art { opacity: 0; }
+    .is-ready .bl-art { opacity: 1; }
+    .bl-shine { position: absolute; inset: 0; pointer-events: none;
+      -webkit-mask: url(/assets/services/essential.webp) center / 100% 100% no-repeat; mask: url(/assets/services/essential.webp) center / 100% 100% no-repeat;
+      background: linear-gradient(115deg, transparent 42%, rgb(255 246 222 / .9) 50%, transparent 58%) 130% 0 / 320% 100% no-repeat; }
+    .bl-spark { position: absolute; left: calc(50% - 9px); bottom: -6px; width: 18px; height: 18px; fill: #d4ae66; animation: bl-twinkle 1.6s ease-in-out infinite; }
+    @keyframes bl-twinkle { 50% { opacity: .45; scale: .7; } }
+    .bl-percent { position: relative; min-height: 1.4em; color: #621c33; font: 400 .95rem/1.4 'Playfair Display', Georgia, serif; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+    .bl-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    @media (max-width: 1023px) { .bl-flower { width: clamp(130px, 19vw, 160px); } }
+    @media (max-width: 767px) { .bl-flower { width: clamp(112px, 34vw, 140px); } }
+    /* With reduced motion the whole flower simply fades in. */
+    @media (prefers-reduced-motion: reduce) {
+      .bl-art { mask: none; transition: opacity .5s; }
+      .bl-spark, .bl-shine { display: none; }
+    }
+  </style>
+  <noscript><style>#loader { display: none; }</style></noscript>
   <!--site-verification-->
   <meta name="description" content="Custom vertical videos and images with your characters and logo. See the work, price your order in AED and send a request.">
   <meta name="theme-color" content="#621c33">
@@ -15,6 +47,36 @@
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
+  <div id="loader">
+    <span class="bl-said" role="status">Loading BrightBloom</span>
+    <canvas aria-hidden="true"></canvas>
+    <div class="bl-flower" aria-hidden="true">
+      <svg viewBox="0 0 420 420">
+        <defs>
+          <radialGradient id="bl-soft"><stop offset=".82" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+          <clipPath id="bl-c-stem"><path d="M140 310 180 308 201 334 202 262 215 262 217 334 240 312 280 305 280 333 236 342 222 360 234 394 226 424 186 424 178 394 193 362 176 342 140 333Z"/></clipPath>
+          <clipPath id="bl-c-left"><path d="M0 232 80 248 134 275 160 312 152 342 60 350 0 295Z"/></clipPath>
+          <clipPath id="bl-c-right"><path d="M420 232 340 248 286 275 260 312 268 342 360 350 420 295Z"/></clipPath>
+          <clipPath id="bl-c-rose"><path d="M55 122 136 122 136 86 284 86 284 122 365 122 365 252 300 264 240 292 219 322 196 322 180 292 120 264 55 252Z"/></clipPath>
+          <mask id="bl-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="430">
+            <g clip-path="url(#bl-c-stem)"><rect class="bl-stem" x="130" y="424" width="160" height="0" fill="#fff"/></g>
+            <g clip-path="url(#bl-c-left)"><circle class="bl-leaf" cx="156" cy="322" r="0" fill="url(#bl-soft)"/></g>
+            <g clip-path="url(#bl-c-right)"><circle class="bl-leaf" cx="262" cy="322" r="0" fill="url(#bl-soft)"/></g>
+            <g clip-path="url(#bl-c-rose)"><circle class="bl-petals" cx="209" cy="205" r="0" fill="url(#bl-soft)"/></g>
+            <circle cx="209" cy="161" r="35" fill="#000"/>
+            <circle class="bl-star" cx="209" cy="161" r="6" data-r="35" fill="#fff" opacity="0"/>
+            <circle class="bl-star" cx="209" cy="44" r="6" data-r="47" fill="#fff" opacity="0"/>
+            <circle class="bl-star" cx="114" cy="91" r="6" data-r="28" fill="#fff" opacity="0"/>
+            <circle class="bl-star" cx="305" cy="91" r="6" data-r="28" fill="#fff" opacity="0"/>
+          </mask>
+        </defs>
+        <image class="bl-art" href="/assets/services/essential.webp" width="420" height="420" mask="url(#bl-mask)"/>
+      </svg>
+      <span class="bl-shine"></span>
+      <svg class="bl-spark" viewBox="0 0 24 24"><path d="M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z"/></svg>
+    </div>
+    <span class="bl-percent" aria-hidden="true"></span>
+  </div>
   <a class="skip" href="#main">Skip to content</a>
   <div id="smooth-wrapper"><div id="smooth-content">
   <div class="shell">
@@ -35,6 +97,7 @@
     <span>WhatsApp us</span>
   </a>
   <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/loader.js"></script>
   <script type="module" src="/js/main.js"></script>
 </body>
 </html>

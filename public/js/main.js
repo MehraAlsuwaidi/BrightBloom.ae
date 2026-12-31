@@ -8,7 +8,8 @@ import { animatePage } from './motion.js';
 import { attachBubble } from './bubble.js';
 import { accountMenu, ICONS } from './menu.js';
 import { lang, switchLang, startLanguage } from './i18n.js';
-import { startSmoothScroll, jumpToTop, glideTo } from './smooth.js';
+import { startSmoothScroll, jumpToTop, glideTo, holdScroll } from './smooth.js';
+import { loader } from './loader.js';
 
 const ROUTES = [
   [/^\/$/, home], [/^\/services$/, services], [/^\/downloads$/, downloads], [/^\/account$/, manageAccount],
@@ -114,7 +115,8 @@ async function route() {
   const view = document.createElement('div');
   view.className = 'view';
   const swap = () => { main.replaceChildren(view); drawHeader(); };
-  if (document.startViewTransition && !reducedMotion()) {
+  // The first page is drawn under the loading screen, which does its own reveal.
+  if (document.startViewTransition && !reducedMotion() && !document.documentElement.classList.contains('loading')) {
     const transition = document.startViewTransition(swap);
     // A quick second navigation skips the animation, which is not an error.
     transition.ready.catch(() => {});
@@ -160,9 +162,25 @@ addEventListener('bb:route', route);
 
 startLanguage();
 startSmoothScroll();
+loader.step('app');
+if (document.documentElement.classList.contains('loading')) {
+  holdScroll(true);
+  addEventListener('bb:ready', () => holdScroll(false), { once: true });
+}
+
+/** The fonts and the pictures on the first screen, without ever waiting long for them. */
+async function settle() {
+  const within = (promise, ms) => Promise.race([promise.catch(() => {}), new Promise((done) => setTimeout(done, ms))]);
+  await within(document.fonts.ready, 2500);
+  loader.step('fonts');
+  const pictures = [...main.querySelectorAll('img')].filter((img) => img.loading !== 'lazy' && img.getBoundingClientRect().top < innerHeight);
+  await within(Promise.all(pictures.map((img) => img.decode())), 3000);
+  loader.step('images');
+}
 
 try {
   await refreshSite();
+  loader.step('data');
   const { whatsapp, demo } = state.site;
   const float = document.getElementById('whatsapp');
   float.href = `https://wa.me/${whatsapp}`;
@@ -172,7 +190,10 @@ try {
     <p><a href="/privacy">Privacy policy</a></p>
     ${demo && html`<p class="demo">Demo mode: sign-in and payments are simulated.</p>`}`);
   await route();
+  loader.step('page');
+  settle().then(loader.done);
   setInterval(() => { if (!document.hidden) pollNotifications(); }, 45_000);
 } catch (error) {
   main.textContent = error.message;
+  loader.done();
 }

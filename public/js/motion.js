@@ -19,8 +19,11 @@ export function whenSeen(elements, reveal) {
     seen.forEach((el) => observer.unobserve(el));
     if (seen.length) reveal(seen);
   });
-  elements.forEach((el) => observer.observe(el));
-  return () => observer.disconnect();
+  const watch = () => elements.forEach((el) => observer.observe(el));
+  // Nothing arrives behind the loading screen, where nobody would see it.
+  if (document.documentElement.classList.contains('loading')) addEventListener('bb:ready', watch, { once: true });
+  else watch();
+  return () => { removeEventListener('bb:ready', watch); observer.disconnect(); };
 }
 
 /** The storybook section: the words, the artwork and then the cards arrive as they scroll into view. */

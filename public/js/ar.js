@@ -20,6 +20,7 @@ export const PHRASES = {
   'Ready-made designs': 'تصاميم جاهزة', 'Buy design': 'اشترِ التصميم', 'Buy a finished design and add your names. Need your own characters?': 'اشترِ تصميماً جاهزاً وأضف أسماءكم. تريد شخصياتك الخاصة؟',
   'Order a custom one': 'اطلب تصميماً مخصصاً', 'Ready-made designs are coming soon. You can order a custom one now.': 'التصاميم الجاهزة قريباً. يمكنك طلب تصميم مخصص الآن.', 'New work is coming soon.': 'أعمال جديدة قريباً.',
   'Questions people ask': 'أسئلة يطرحها العملاء', 'Frequently asked questions': 'الأسئلة الشائعة',
+  'Loading BrightBloom': 'جارٍ تحميل BrightBloom',
   Essential: 'الأساسية', Signature: 'المميزة', Luxury: 'الفاخرة',
   'Essential package': 'الباقة الأساسية', 'Signature package': 'الباقة المميزة', 'Luxury package': 'الباقة الفاخرة', 'Own package: video and 2 characters': 'باقتك: فيديو وشخصيتان',
   'Choose a package, or create your own.': 'اختر باقة أو صمّم باقتك.',
