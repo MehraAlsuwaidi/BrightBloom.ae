@@ -289,6 +289,10 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
   color: var(--wine); font-weight: 600; text-decoration: none; cursor: pointer;
   -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
   transition: transform .35s var(--ease), filter .35s; }
+/* Its own even shading: light from straight above, so a round button looks the same left and right. */
+.orb { background: linear-gradient(180deg, rgb(255 255 255 / .96), rgb(253 240 241 / .86) 42%, rgb(244 211 216 / .9)); border-color: #fff;
+  box-shadow: 0 0 0 1px rgb(98 28 51 / .08), 0 8px 18px -8px rgb(98 28 51 / .42), inset 0 1px 2px #fff, inset 0 -7px 10px -7px rgb(169 70 106 / .38); }
+.orb::before { left: 18%; right: 18%; top: 2px; height: 36%; background: linear-gradient(rgb(255 255 255 / .9), rgb(255 255 255 / 0)); }
 .orb:hover { transform: translateY(-2px) scale(1.06); filter: brightness(1.04); }
 .orb:active { transform: scale(.94); }
 .ico { width: 21px; height: 21px; }
