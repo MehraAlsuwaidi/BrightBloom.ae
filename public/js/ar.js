@@ -30,15 +30,19 @@ export const PHRASES = {
   'We approve it': 'نوافق عليه', 'You get a notification.': 'يصلك إشعار.', 'Pay and download': 'ادفع ونزّل', 'Pay with Ziina, then save your files.': 'ادفع عبر زينة ثم احفظ ملفاتك.',
   'Tell us your idea': 'أخبرنا بفكرتك', 'Ask about a date, a design or a price. We reply on WhatsApp.': 'اسأل عن موعد أو تصميم أو سعر. نرد عبر واتساب.',
 
-  // What we do and About
-  'What We Do': 'ماذا نقدم', 'Every Moment, a Little Magic': 'في كل لحظة لمسة من السحر', About: 'من نحن', 'About BrightBloom': 'عن برايت بلوم',
-  'Every special moment deserves a beautiful story.': 'كل لحظة مميزة تستحق قصة جميلة.',
-  'At BrightBloom, we bring your most precious memories to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations. Inspired by real people and genuine emotions, every creation is designed to reflect your unique story.': 'في برايت بلوم نحيي أغلى ذكرياتكم برسوم متحركة مخصصة ورسومات مصممة خصيصاً ودعوات رقمية متقنة. نستلهم من أشخاص حقيقيين ومشاعر صادقة، ليعبّر كل تصميم عن قصتكم الخاصة.',
-  "From little beginnings to life's biggest milestones, we create more than designs — we create memories to treasure forever.": 'من البدايات الصغيرة إلى أهم محطات الحياة، نصنع أكثر من تصاميم — نصنع ذكريات تبقى للأبد.',
-  'Personalised Animations': 'رسوم متحركة مخصصة', "Beautifully animated stories featuring your loved ones, crafted to celebrate life's most precious moments.": 'قصص متحركة جميلة أبطالها أحبابكم، صُنعت للاحتفال بأغلى لحظات الحياة.',
-  'Emotional Storytelling': 'قصص تلامس المشاعر', 'Meaningful storylines thoughtfully written around your family, your memories and your unique journey.': 'حكايات ذات معنى نكتبها بعناية عن عائلتكم وذكرياتكم ورحلتكم الخاصة.',
-  'Bespoke Design': 'تصميم حسب الطلب', 'Custom-made videos and illustrations, individually designed to reflect your vision and personal style.': 'فيديوهات ورسومات تُصمم خصيصاً لتعكس رؤيتكم وذوقكم.',
-  'Ready-to-Personalise Collection': 'مجموعة جاهزة للتخصيص', 'Beautifully curated video templates, digital invitations and e-cards for every special occasion.': 'قوالب فيديو ودعوات رقمية وبطاقات إلكترونية مختارة بعناية لكل مناسبة.',
+  // The storybook section under the hero
+  'Turning Your Special Moments': 'نحوّل لحظاتكم المميزة', into: 'إلى', 'Beautiful Stories.': 'قصص جميلة.',
+  'At BrightBloom, we bring life’s most precious moments to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations.': 'في برايت بلوم نحيي أغلى لحظات الحياة برسوم متحركة مخصصة ورسومات مصممة خصيصاً ودعوات رقمية متقنة.',
+  'Inspired by real people and genuine emotions, every creation is uniquely designed to tell your story in a memorable and meaningful way.': 'نستلهم من أشخاص حقيقيين ومشاعر صادقة، ونصمم كل عمل ليحكي قصتكم بطريقة لا تُنسى وذات معنى.',
+  'Personalised Animations': 'رسوم متحركة مخصصة', 'Beautifully animated stories featuring your loved ones.': 'قصص متحركة جميلة أبطالها أحبابكم.',
+  'Digital Invitations': 'دعوات رقمية', 'Elegant e-cards and invitations for every occasion.': 'بطاقات ودعوات إلكترونية أنيقة لكل مناسبة.',
+  'Emotional Storytelling': 'قصص تلامس المشاعر', 'Meaningful storylines crafted around your family and memories.': 'حكايات ذات معنى عن عائلتكم وذكرياتكم.',
+  'Bespoke Design': 'تصميم حسب الطلب', 'Custom-made videos and illustrations, uniquely yours.': 'فيديوهات ورسومات مصممة خصيصاً لكم.',
+  'Two little sisters in burgundy dresses walking towards an arched burgundy door': 'أختان صغيرتان بفستانين عنابيين تمشيان نحو باب عنابي مقوّس',
+  'A newborn asleep in a wicker bassinet, wrapped in burgundy': 'مولود نائم في مهد من الخيزران بلفافة عنابية',
+  'A cream envelope tied with burgundy ribbon and a rose wax seal': 'ظرف كريمي بشريط عنابي وختم شمعي على شكل وردة',
+  'An open storybook showing two sisters walking towards a castle': 'كتاب قصص مفتوح يظهر أختين تمشيان نحو قلعة',
+  'A paint palette with shades of pink and a burgundy brush': 'لوحة ألوان بدرجات الوردي وفرشاة عنابية',
 
   // Services
   'Choose a package, or build your own. Prices are in AED.': 'اختر باقة أو صمّم باقتك. الأسعار بالدرهم الإماراتي.',

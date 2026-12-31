@@ -4,9 +4,35 @@ import { gsap, ScrollTrigger } from './vendor/gsap.js';
 gsap.registerPlugin(ScrollTrigger);
 
 const CALM = '(prefers-reduced-motion: no-preference)';
-const REVEAL = '.section > h2, .story > *, .bento > *, .tile, .product, .faqs > *, .order-card, .plans > *, .notices > *';
+const REVEAL = '.section > h2, .bento > *, .tile, .product, .faqs > *, .order-card, .plans > *, .notices > *';
 // Hand the element back to the stylesheet afterwards, so hover effects keep working.
 const RESET = 'opacity,transform,transition';
+
+/** The storybook section: the words, the artwork and then the cards arrive as they scroll into view. */
+function animateStory(story) {
+  const find = (select) => story.querySelectorAll(select);
+  const intro = story.querySelector('.story-intro');
+  const cards = find('.offer');
+  const onScroll = (trigger, start = 'clamp(top 92%)') => ({ scrollTrigger: { trigger, start, once: true } });
+
+  const words = gsap.timeline({ defaults: { ease: 'power3.out' }, ...onScroll(intro) })
+    .from(find('.story-logo'), { opacity: 0, duration: 1 })
+    .from(find('.divider'), { scaleX: 0, duration: 0.8 }, '-=0.6')
+    .from(find('.line > span'), { yPercent: 105, duration: 0.8, stagger: 0.14 }, '-=0.5')
+    .from(find('.story-copy p'), { opacity: 0, y: 18, duration: 0.7, stagger: 0.14 }, '-=0.45');
+  gsap.from(find('.story-art-in'), { opacity: 0, scale: 0.97, duration: 1.4, ease: 'power2.out', ...onScroll(intro) });
+  // A slight drift. The whole picture and its soft edges move together, so nothing is cut off.
+  gsap.fromTo(find('.story-art'), { y: -12 }, { y: 12, ease: 'none', scrollTrigger: { trigger: intro, start: 'top bottom', end: 'bottom top', scrub: true } });
+
+  gsap.set(cards, { transition: 'none' });
+  const arrive = gsap.from(cards, { opacity: 0, y: 36, duration: 0.8, ease: 'power3.out', stagger: 0.12, clearProps: RESET,
+    ...onScroll(story.querySelector('.offers'), 'clamp(top 90%)') });
+
+  // Tabbing into the section shows everything at once.
+  const showAll = () => { words.progress(1); arrive.progress(1); };
+  story.addEventListener('focusin', showAll);
+  return () => story.removeEventListener('focusin', showAll);
+}
 
 /** Animate a freshly drawn page. Returns a function that undoes it all. */
 export function animatePage(view) {
@@ -18,8 +44,11 @@ export function animatePage(view) {
       gsap.from(hero, { y: 28, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.07, clearProps: RESET });
     }
 
+    const story = view.querySelector('.story');
+    const endStory = story ? animateStory(story) : undefined;
+
     const items = gsap.utils.toArray(view.querySelectorAll(REVEAL));
-    if (!items.length) return undefined;
+    if (!items.length) return endStory;
     // Opacity rather than visibility, so keyboard users can still reach what has not appeared yet.
     gsap.set(items, { opacity: 0, y: 32, transition: 'none' });
     const show = (batch) => gsap.to(batch, {
@@ -36,6 +65,7 @@ export function animatePage(view) {
     view.addEventListener('click', onClick);
     view.addEventListener('focusin', showAll, { once: true });
     return () => {
+      endStory?.();
       view.removeEventListener('click', onClick);
       view.removeEventListener('focusin', showAll);
     };
