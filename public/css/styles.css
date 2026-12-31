@@ -214,6 +214,22 @@ details[open] > :not(summary) { animation: drop .35s var(--ease); }
 .policy h2 { margin: 26px 0 8px; }
 .policy ul { padding-left: 20px; }
 
+/* ---------- What we do and About, under the hero ---------- */
+.story { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+.story > * { border-radius: 28px; padding: clamp(20px, 3vw, 34px); display: grid; align-content: start; gap: 14px; }
+.story h2 { font-size: clamp(1.5rem, 2.4vw, 2rem); }
+.eyebrow { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--rose); }
+.tagline { font: 500 1.2rem/1.45 var(--display); color: var(--plum); }
+.offers { list-style: none; display: grid; gap: 18px; margin-top: 6px; }
+.offers li { display: flex; gap: 14px; align-items: flex-start; }
+.offers p { color: var(--muted); font-size: .94rem; }
+.ring { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgb(98 28 51 / .22); background: rgb(255 255 255 / .6); color: var(--wine); }
+.ring svg { width: 24px; height: 24px; }
+@media (max-width: 900px) {
+  .story { grid-template-columns: 1fr; }
+  .story > .about { order: -1; }
+}
+
 /* ---------- Forms ---------- */
 fieldset { border: 0; min-width: 0; }
 .card { border-radius: 24px; padding: 22px; margin-bottom: 16px; }

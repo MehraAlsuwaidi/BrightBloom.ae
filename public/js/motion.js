@@ -4,7 +4,7 @@ import { gsap, ScrollTrigger } from './vendor/gsap.js';
 gsap.registerPlugin(ScrollTrigger);
 
 const CALM = '(prefers-reduced-motion: no-preference)';
-const REVEAL = '.section > h2, .bento > *, .tile, .product, .faqs > *, .order-card, .plans > *, .notices > *';
+const REVEAL = '.section > h2, .story > *, .bento > *, .tile, .product, .faqs > *, .order-card, .plans > *, .notices > *';
 // Hand the element back to the stylesheet afterwards, so hover effects keep working.
 const RESET = 'opacity,transform,transition';
 

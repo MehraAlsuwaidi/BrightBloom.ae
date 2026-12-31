@@ -227,11 +227,46 @@ function contact() {
     </section>`;
 }
 
+const lineIcon = (path) => html`<span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span>`;
+
+const SERVICES_WE_OFFER = [
+  ['M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 12h16M4 16h4M16 8h4M16 16h4',
+    'Personalised Animations', "Beautifully animated stories featuring your loved ones, crafted to celebrate life's most precious moments."],
+  ['M5 4a1 1 0 0 1 1-1h13v18H6a1 1 0 0 1-1-1V4Zm0 13h14m-7-4-2.700-2.600a1.800 1.800 0 0 1 2.700-2.400 1.800 1.800 0 0 1 2.700 2.400L12 13Z',
+    'Emotional Storytelling', 'Meaningful storylines thoughtfully written around your family, your memories and your unique journey.'],
+  ['M12 3a9 9 0 1 0 0 18c1.400 0 2-.8 2-1.700 0-1.300-1-1.500-1-2.500 0-.8.700-1.300 1.500-1.300H17a4 4 0 0 0 4-4C21 6.600 17 3 12 3ZM7.500 12v.01M9.500 7.800v.01M14 7v.01M17.500 10v.01',
+    'Bespoke Design', 'Custom-made videos and illustrations, individually designed to reflect your vision and personal style.'],
+  ['M4 9h16v12H4zM3 6h18v3H3zM12 6v15M12 6S10.500 2.500 8.500 3s0 3 3.500 3Zm0 0s1.500-3.500 3.500-3 0 3-3.500 3Z',
+    'Ready-to-Personalise Collection', 'Beautifully curated video templates, digital invitations and e-cards for every special occasion.'],
+];
+
+function story() {
+  return html`
+    <section class="story">
+      <div class="glass card">
+        <p class="eyebrow">What We Do</p>
+        <h2>Every Moment, a Little Magic</h2>
+        <ul class="offers">
+          ${SERVICES_WE_OFFER.map(([path, title, text]) => html`
+            <li>${lineIcon(path)}<div><h3>${title}</h3><p>${text}</p></div></li>`)}
+        </ul>
+      </div>
+      <div class="glass card about">
+        <p class="eyebrow">About</p>
+        <h2>About BrightBloom</h2>
+        <p class="tagline">Every special moment deserves a beautiful story.</p>
+        <p>At BrightBloom, we bring your most precious memories to life through personalised animations, bespoke illustrations and thoughtfully crafted digital invitations. Inspired by real people and genuine emotions, every creation is designed to reflect your unique story.</p>
+        <p>From little beginnings to life's biggest milestones, we create more than designs — we create memories to treasure forever.</p>
+      </div>
+    </section>`;
+}
+
 const all = (...fns) => () => fns.forEach((fn) => fn && fn());
 
 export function home(root) {
   root.innerHTML = String(html`
     ${hero()}
+    ${story()}
     ${bento()}
     <section class="section narrow">
       <h2>What BrightBloom does</h2>
