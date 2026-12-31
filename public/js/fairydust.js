@@ -451,7 +451,7 @@ export function startPageDust(page) {
     if (!fine || !['emblem', 'cta'].includes(el.dataset.dust)) return;
     for (let i = 0; i < 8; i += 1) motes.push(mote({ anchor, home: spot(el.dataset.dust), only: true }));
   });
-  const hosts = anchors.map((el) => (el.dataset.dust === 'emblem' ? el.closest('.tier-card') : el.dataset.dust === 'cta' ? el : null));
+  const hosts = anchors.map((el) => (el.dataset.dust === 'emblem' ? el.closest('.tier-card, .osum') : el.dataset.dust === 'cta' ? el : null));
 
   let width = 0;
   let height = 0;

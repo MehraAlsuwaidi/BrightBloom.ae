@@ -10,8 +10,7 @@ export const STATUSES = {
 };
 
 export const OCCASIONS = [
-  'Wedding', 'Engagement', 'Birthday', 'Graduation', 'New baby',
-  'Eid or Ramadan', 'National Day', 'Business', 'Something else',
+  'Birth Announcement', 'Birthday', 'Wedding', 'Engagement', 'Graduation', 'Other',
 ];
 
 const now = () => new Date().toISOString();
@@ -45,12 +44,15 @@ export function createOrders(db, ziina, uploads) {
   async function createCustom(user, body) {
     const { prices } = await db.settings();
     const video = body.plan !== 'custom' || !(body.video === false || body.video === 'false');
+    // A package comes as it is. Only your own package takes a choice of logo and digital card.
+    const own = body.plan === 'custom';
     const selection = {
       plan: body.plan,
       video,
       characters: video ? Number(body.characters) : undefined,
-      logo: body.logo === 'custom' ? 'custom' : body.logo === 'none' || !video ? 'none' : 'normal',
-      image: body.image === true || body.image === 'true',
+      logo: !own ? (body.plan === 'package3' ? 'custom' : 'normal')
+        : body.logo === 'custom' ? 'custom' : body.logo === 'none' || !video ? 'none' : 'normal',
+      image: !own ? body.plan !== 'package1' : body.image === true || body.image === 'true',
     };
     let price;
     try {

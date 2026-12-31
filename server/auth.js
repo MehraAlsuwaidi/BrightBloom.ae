@@ -14,6 +14,8 @@ export function normalisePhone(input) {
   else if (/^05\d{8}$/.test(phone)) phone = `+971${phone.slice(1)}`;
   else if (/^5\d{8}$/.test(phone)) phone = `+971${phone}`;
   else if (/^971\d{8,9}$/.test(phone)) phone = `+${phone}`;
+  // The country code typed in front of a local number keeps its leading zero by mistake.
+  phone = phone.replace(/^\+9710(?=5\d{8}$)/, '+971');
   if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
     throw new HttpError(400, 'Enter a valid mobile number, for example 050 123 4567.');
   }

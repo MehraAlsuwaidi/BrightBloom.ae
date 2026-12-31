@@ -36,7 +36,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 /** Send one file to storage and return the key that stands for it. */
-export async function uploadFile(file, purpose) {
+export async function uploadFile(file, purpose, onProgress) {
   const type = file.type === 'application/x-zip-compressed' ? 'application/zip' : file.type;
   const ticket = await api('/uploads', { method: 'POST', body: { purpose, type, name: file.name, size: file.size } });
   try {
@@ -46,12 +46,20 @@ export async function uploadFile(file, purpose) {
       await uploadPresigned(ticket.key, file, {
         access: ticket.access, contentType: ticket.type,
         handleUploadUrl: '/api/uploads/blob', headers: { 'x-bb': '1' },
+        onUploadProgress: onProgress && (({ percentage }) => onProgress(percentage)),
       });
     } else {
-      const response = await fetch(`/api/uploads/local?key=${encodeURIComponent(ticket.key)}`, {
-        method: 'PUT', headers: { 'x-bb': '1', 'content-type': ticket.type }, body: file,
+      // XMLHttpRequest rather than fetch, because it can say how far it has got.
+      await new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open('PUT', `/api/uploads/local?key=${encodeURIComponent(ticket.key)}`);
+        request.setRequestHeader('x-bb', '1');
+        request.setRequestHeader('content-type', ticket.type);
+        if (onProgress) request.upload.onprogress = (e) => e.lengthComputable && onProgress((e.loaded / e.total) * 100);
+        request.onload = () => (request.status < 300 ? resolve() : reject(new Error(request.responseText)));
+        request.onerror = () => reject(new Error('No connection.'));
+        request.send(file);
       });
-      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error);
     }
   } catch (error) {
     console.error(error);

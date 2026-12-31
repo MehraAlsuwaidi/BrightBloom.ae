@@ -1,151 +1,551 @@
-import { html, state, user, api, busy, toast, go, aed, needSignIn, media, uploadFile } from '../core.js';
-import { quote, MAX_CHARACTERS } from '../pricing.js';
+// The order page: choose a package, personalise it, then check it over and send it.
+import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reducedMotion } from '../core.js';
+import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS } from '../pricing.js';
+import { attachBubble } from '../bubble.js';
+import { SPARKLE } from '../gallery.js';
+import { gsap } from '../vendor/gsap.js';
 import { countTo } from '../motion.js';
+import { glideTo, jumpToTop } from '../smooth.js';
+import { startPageDust } from '../fairydust.js';
+import { openFiles, files, addFiles, removeFile, retryFile, clearFiles, uploadedKeys, savedFiles, MAX_FILES } from '../reference-files.js';
 
 const DRAFT = 'bb_draft';
 const loadDraft = () => JSON.parse(sessionStorage.getItem(DRAFT) || '{}');
+const saveDraft = (values) => sessionStorage.setItem(DRAFT, JSON.stringify({ ...loadDraft(), ...values }));
 /** Carry a choice made elsewhere to the order form, keeping any details already typed. */
-export const chooseService = (choice) => sessionStorage.setItem(DRAFT, JSON.stringify({ ...loadDraft(), ...choice }));
+export const chooseService = (choice) => saveDraft({ ...choice, step: 1 });
+
+const STEPS = ['Choose Package', 'Personalise', 'Review & Submit'];
+const PACKAGES = {
+  package1: { name: 'Essential', art: 'services/essential.webp', logo: 'normal', card: false,
+    items: ['Personalised video', '2 characters', 'Standard logo'] },
+  package2: { name: 'Signature', art: 'services/signature.webp', logo: 'normal', card: true,
+    items: ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'] },
+  package3: { name: 'Luxury', art: 'services/luxury.webp', logo: 'custom', card: true,
+    items: ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'] },
+  custom: { name: 'Custom', art: 'story/design-560.webp', items: ['Choose individual services', 'Made around what you need'] },
+};
+
+const icon = (d) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const OCCASION_ICONS = {
+  'Birth Announcement': 'M5 9h12a6 6 0 0 1-12 0zM5 9a7 7 0 0 1 7-6v6M17 9l1-4h3M8 19.5h.01M15 19.5h.01',
+  Birthday: 'M4 21v-8h16v8zM4 16c2 2 4-2 8 0s6-2 8 0M12 13V8M12 5.5c1-1 0-2 0-2s-1 1 0 2',
+  Wedding: 'M9 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM10 4l2-2 2 2-2 2z',
+  Engagement: 'M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9 6l1.500-3h3L15 6l-3 3z',
+  Graduation: 'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6',
+  Other: 'M12 3c1 5 4 8 9 9-5 1-8 4-9 9-1-5-4-8-9-9 5-1 8-4 9-9z',
+};
+const sparkle = html`<svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg>`;
+const divider = html`<div class="divider" aria-hidden="true">${sparkle}</div>`;
+const phoneOk = (value) => /^(\+[1-9]\d{7,14}|00\d{8,16}|05\d{8}|5\d{8}|971\d{8,9})$/.test(value.replace(/[\s\-().]/g, ''));
+const megabytes = (n) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MB`;
 
 export function order(root) {
-  const { prices, occasions } = state.site;
+  const { prices, occasions, uploadRules } = state.site;
   const me = user();
-  const draft = { plan: 'package1', characters: 2, logo: 'normal', image: false, video: true, ...loadDraft() };
+  const saved = loadDraft();
+  const d = {
+    plan: 'package1', characters: INCLUDED_CHARACTERS, logo: 'normal', image: false, video: true,
+    occasion: '', neededBy: '', brief: '', step: 1, ...saved,
+  };
+  if (!PACKAGES[d.plan]) d.plan = 'package1';
+  if (!occasions.includes(d.occasion)) d.occasion = '';
+  // What the account knows fills the gaps, and never replaces what was typed.
+  d.name = saved.name || me?.name || '';
+  d.phone = saved.phone && saved.phone.trim() !== '+971' ? saved.phone : me?.phone || '+971 ';
+  let step = 1;
 
-  const plan = (value, title, items, price) => html`
-    <label class="plan">
-      <input type="radio" name="plan" value="${value}" ${draft.plan === value ? 'checked' : ''}>
-      <span class="plan-body">
-        <b>${title}</b><strong>${price}</strong>
-        <ul>${items.map((i) => html`<li>${i}</li>`)}</ul>
+  const startingAt = Math.min(prices.customBase, prices.image, prices.customLogo);
+  const card = ([plan, p]) => html`
+    <label class="pkg">
+      <input type="radio" name="plan" value="${plan}" ${d.plan === plan && 'checked'}>
+      <span class="pkg-body">
+        <span class="pkg-mark" aria-hidden="true">${icon('M5 12.500l4.500 4.500L19 7.500')}</span>
+        <img class="pkg-art ${plan === 'custom' && 'is-photo'}" src="/assets/${p.art}" alt="" width="420" height="420">
+        <b>${p.name}</b>
+        <strong>${plan === 'custom' ? `From ${aed(startingAt)}` : aed(prices[plan])}</strong>
+        <span class="pkg-items">${p.items.map((i) => html`<span>${i}</span>`)}</span>
       </span>
     </label>`;
+  const row = (type, name, value, label, cost, on) => html`
+    <label class="pick">
+      <input type="${type}" name="${name}" value="${value}" ${on && 'checked'}>
+      <span class="pick-box" aria-hidden="true"></span>
+      <span class="pick-name">${label}</span>
+      <b>${cost}</b>
+    </label>`;
+  const problem = (name) => html`<small class="field-error" id="err-${name}" data-error="${name}" hidden></small>`;
 
   root.innerHTML = String(html`
-    <section class="section">
-      <h1>New order request</h1>
-      <p class="lead">Build your order and watch the price. Nothing is paid until we approve it.</p>
-      <form class="order" novalidate>
-        <div class="order-form">
-          <fieldset class="glass card">
-            <legend>Package</legend>
-            <div class="plans">
-              ${plan('package1', 'Essential', ['Personalised video', '2 characters', 'Standard logo'], aed(prices.package1))}
-              ${plan('package2', 'Signature', ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'], aed(prices.package2))}
-              ${plan('package3', 'Luxury', ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'], aed(prices.package3))}
-              ${plan('custom', 'Custom', ['Choose your own services'], `From ${aed(Math.min(prices.customBase, prices.image, prices.customLogo))}`)}
-            </div>
-          </fieldset>
+    <section class="section wiz">
+      <header class="how-head wiz-head" data-clear>
+        <h1>Create Your Order</h1>
+        <div class="divider" aria-hidden="true" data-dust="divider">${sparkle}</div>
+        <p>Tell us about your special moment. Payment is only required once your request is approved.</p>
+      </header>
 
-          <fieldset class="glass card" data-people>
-            <legend>Characters</legend>
-            <div class="stepper">
-              <button type="button" class="round" data-count="-1" aria-label="Fewer characters">−</button>
-              <output name="characters" aria-live="polite">${draft.characters}</output>
-              <button type="button" class="round" data-count="1" aria-label="More characters">+</button>
-              <p>2 are included. Each extra character is ${aed(prices.extraCharacter)}.</p>
-            </div>
-          </fieldset>
+      <nav class="steps glass" aria-label="Order steps" data-clear>
+        ${STEPS.map((label, i) => html`
+          <button type="button" class="step" data-go="${i + 1}"><span class="step-no">${i + 1}</span><span class="step-name">${label}</span></button>`)}
+      </nav>
 
-          <fieldset class="glass card" data-custom>
-            <legend>Services</legend>
-            <div class="options">
-              <label class="option"><input type="checkbox" name="video" ${draft.video !== false ? 'checked' : ''}><span>Personalised video</span><em>${aed(prices.customBase)}</em></label>
-              ${[['none', 'No logo', ''], ['normal', 'Standard logo', 'Included with video'], ['custom', 'Custom logo', `+ ${aed(prices.customLogo)}`]].map(([v, label, cost]) => html`
-                <label class="option"><input type="radio" name="logo" value="${v}" ${draft.logo === v ? 'checked' : ''}><span>${label}</span><em>${cost}</em></label>`)}
-              <label class="option"><input type="checkbox" name="image" ${draft.image ? 'checked' : ''}><span>Custom digital card</span><em>+ ${aed(prices.image)}</em></label>
-            </div>
-          </fieldset>
+      <div class="wiz-grid">
+        <form class="wiz-main glass" novalidate>
+          <section class="wiz-step" data-step="1" aria-labelledby="h-step1" data-clear>
+            <h2 id="h-step1" tabindex="-1">Choose your package</h2>
+            <fieldset class="pkgs"><legend class="sr-only">Package</legend>${Object.entries(PACKAGES).map(card)}</fieldset>
 
-          <fieldset class="glass card">
-            <legend>Your details</legend>
-            <div class="fields">
-              <label>Your name<input name="name" autocomplete="name" required maxlength="80" value="${draft.name || me?.name || ''}"></label>
-              <label>Mobile number<input name="phone" type="tel" autocomplete="tel" required placeholder="050 123 4567" value="${draft.phone || me?.phone || ''}"></label>
-              <label>Occasion<select name="occasion" required><option value="">Choose one</option>
-                ${occasions.map((o) => html`<option value="${o}" ${draft.occasion === o ? 'selected' : ''}>${o}</option>`)}</select></label>
-              <label>Needed by (optional)<input name="neededBy" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${draft.neededBy || ''}"></label>
-              <label class="wide">What should your design say and show?<textarea name="brief" rows="5" required maxlength="2000" placeholder="Names, date, place, colours and the story you want.">${draft.brief || ''}</textarea></label>
-              <label class="wide">Photos of the characters or your logo (up to 6)<input name="references" type="file" multiple accept="image/jpeg,image/png,image/webp">${!me && html`<small>Sign in first to attach photos.</small>`}</label>
+            <div class="own" data-own>
+              <fieldset class="picks">
+                <legend>Services</legend>
+                ${row('checkbox', 'video', 'on', 'Personalised Video', aed(prices.customBase), d.video !== false)}
+                ${row('checkbox', 'image', 'on', 'Custom Digital Card', aed(prices.image), d.image)}
+              </fieldset>
+              <fieldset class="picks">
+                <legend>Logo</legend>
+                ${row('radio', 'logo', 'none', 'No logo', '', d.logo === 'none')}
+                ${row('radio', 'logo', 'normal', 'Standard logo', 'Included with video', d.logo === 'normal')}
+                ${row('radio', 'logo', 'custom', 'Custom Logo', `+ ${aed(prices.customLogo)}`, d.logo === 'custom')}
+              </fieldset>
             </div>
-          </fieldset>
-        </div>
 
-        <aside class="calc" aria-label="Price calculator">
-          <h2>Your price</h2>
+            <fieldset class="people" data-people>
+              <legend>Number of characters</legend>
+              <div class="people-count">
+                <button type="button" class="orb" data-count="-1" aria-label="Fewer characters">−</button>
+                <output data-characters aria-live="polite"></output>
+                <button type="button" class="orb" data-count="1" aria-label="More characters">+</button>
+              </div>
+              <p>First ${INCLUDED_CHARACTERS} characters included. ${aed(prices.extraCharacter)} per additional character.</p>
+            </fieldset>
+
+            <div class="wiz-actions">
+              <a class="orb how-cta wiz-back" href="/services">Back to Services</a>
+              <button type="button" class="orb how-cta wiz-next" data-next>Continue to Personalisation</button>
+            </div>
+          </section>
+
+          <section class="wiz-step" data-step="2" aria-labelledby="h-step2" data-clear hidden>
+            <h2 id="h-step2" tabindex="-1">Tell Us About Your Special Moment</h2>
+            <fieldset class="group">
+              <legend>Contact details</legend>
+              <div class="fields">
+                <label>Full name<input name="name" autocomplete="name" required maxlength="80" value="${d.name}" aria-describedby="err-name">${problem('name')}</label>
+                <label>Mobile number<input name="phone" type="tel" autocomplete="tel" required dir="ltr" placeholder="+971 50 123 4567" value="${d.phone}" aria-describedby="err-phone">${problem('phone')}</label>
+              </div>
+            </fieldset>
+
+            <fieldset class="group" aria-describedby="err-occasion">
+              <legend>Occasion details</legend>
+              <div class="occasions">
+                ${occasions.map((o) => html`
+                  <label class="occasion"><input type="radio" name="occasion" value="${o}" ${d.occasion === o && 'checked'}>
+                    <span>${icon(OCCASION_ICONS[o] || OCCASION_ICONS.Other)}<em>${o}</em></span></label>`)}
+              </div>
+              ${problem('occasion')}
+              <label class="date">Needed by (optional)<input name="neededBy" type="date" min="${new Date().toISOString().slice(0, 10)}" value="${d.neededBy}"></label>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Design brief</legend>
+              <label>Tell us your story<textarea name="brief" rows="6" required maxlength="2000" aria-describedby="err-brief"
+                placeholder="Share the names, special details, preferred colours, wording and story you would like us to bring to life.">${d.brief}</textarea>${problem('brief')}</label>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend data-files-title></legend>
+              <div class="drop" data-drop>
+                ${icon('M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3')}
+                ${me ? html`<p>Drag your photos here, or</p><button type="button" class="orb how-cta drop-browse" data-browse>Browse Files</button>`
+                  : html`<p>Sign in to add photos. What you have typed is kept.</p><button type="button" class="orb how-cta drop-browse" data-sign-in>Sign in</button>`}
+                <small>${`Up to ${MAX_FILES} pictures, JPG, PNG or WebP, ${uploadRules.maxMb} MB each.`}</small>
+                <input type="file" data-picker multiple hidden accept="${uploadRules.types.join(',')}">
+                <input type="file" data-replacer hidden accept="${uploadRules.types.join(',')}">
+              </div>
+              <ul class="ref-files" data-thumbs></ul>
+              ${problem('files')}
+              <p class="privacy-note">Please share only pictures you have permission to give us.</p>
+            </fieldset>
+
+            <div class="wiz-actions">
+              <button type="button" class="orb how-cta wiz-back" data-go="1">Back</button>
+              <button type="button" class="orb how-cta wiz-next" data-next>Continue to Review</button>
+            </div>
+          </section>
+
+          <section class="wiz-step" data-step="3" aria-labelledby="h-step3" data-clear hidden>
+            <h2 id="h-step3" tabindex="-1">Review Your Order Request</h2>
+            <div data-review></div>
+            <p class="review-note">Your request will be reviewed before payment is requested.</p>
+            <div class="wiz-actions">
+              <button type="button" class="orb how-cta wiz-back" data-go="2">Back</button>
+              <button type="button" class="orb how-cta wiz-next" data-next></button>
+            </div>
+          </section>
+        </form>
+
+        <aside class="osum" aria-label="Order summary">
+          <div class="osum-head">
+            <span class="osum-frame" aria-hidden="true" data-dust="emblem">
+              <img class="osum-art" data-art src="/assets/${PACKAGES[d.plan].art}" alt="">
+              <img class="osum-border" src="/assets/frame/champagne-fleur.webp" alt="">
+            </span>
+            <div><h2>Your order</h2><b data-name></b><strong data-base></strong></div>
+          </div>
+          ${divider}
           <ul data-lines></ul>
-          <div class="total"><span>Total</span><output data-total aria-live="polite"></output></div>
-          <button class="btn blush wide">${me ? 'Submit order' : 'Sign in and submit'}</button>
-          <p>You pay with Ziina after we approve the request.</p>
+          <p class="osum-saving" data-saving hidden></p>
+          <div class="osum-total"><span>Estimated total</span><output data-total></output></div>
+          <p class="sr-only" aria-live="polite" data-said></p>
+          <button type="button" class="orb how-cta osum-cta" data-next></button>
+          <p class="osum-note">No payment is required until your request is approved. Pay securely with Ziina after approval.</p>
         </aside>
-      </form>
+      </div>
     </section>`);
 
-  const form = root.querySelector('form');
-  let characters = draft.characters;
+  const page = root.querySelector('.wiz');
+  const form = page.querySelector('form');
+  const $ = (select) => page.querySelector(select);
+
+  // On phones the total and the button stay at the bottom of the screen. It sits outside the
+  // scrolling content, or it could not stay put.
+  document.getElementById('orderbar')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'orderbar';
+  bar.innerHTML = String(html`
+    <div class="bar-sheet" id="bar-sheet" hidden><ul data-lines></ul></div>
+    <div class="bar-row">
+      <button type="button" class="bar-total" aria-expanded="false" aria-controls="bar-sheet">
+        <small>Estimated total</small><output data-total></output><span class="bar-more">View summary</span>
+      </button>
+      <button type="button" class="orb how-cta bar-cta" data-next></button>
+    </div>`);
+  document.body.append(bar);
+  document.body.classList.add('has-orderbar');
+
+  const stepsNav = $('.steps');
+  const bubble = attachBubble(stepsNav, 'order-steps', ':not(*)', (row) => row.querySelector('[aria-current]'));
+
+  // ---------- What is chosen ----------
   const read = () => {
     const data = new FormData(form);
-    return {
-      plan: data.get('plan'), characters, logo: data.get('logo') || 'normal', image: data.has('image'), video: data.has('video'),
-      name: data.get('name'), phone: data.get('phone'), occasion: data.get('occasion'),
+    Object.assign(d, {
+      plan: data.get('plan'), video: data.has('video'), image: data.has('image'), logo: data.get('logo') || 'normal',
+      name: data.get('name'), phone: data.get('phone'), occasion: data.get('occasion') || '',
       neededBy: data.get('neededBy'), brief: data.get('brief'),
-    };
+    });
+  };
+  /** The choice as it will be ordered: a package comes with its own logo and card. */
+  const chosen = () => {
+    const p = PACKAGES[d.plan];
+    if (d.plan !== 'custom') return { plan: d.plan, characters: d.characters, logo: p.logo, image: p.card, video: true };
+    const logo = !d.video && d.logo === 'normal' ? 'none' : d.logo;
+    return { plan: 'custom', characters: d.video ? d.characters : INCLUDED_CHARACTERS, logo, image: d.image, video: d.video };
+  };
+  const price = () => {
+    try {
+      return quote(chosen(), prices);
+    } catch {
+      return { lines: [], total: 0 };
+    }
   };
 
-  const update = () => {
+  /** The summary's rows: what comes in the package, then what is charged on top. */
+  const summaryRows = (q) => {
+    const rows = d.plan === 'custom'
+      ? q.lines.map((l) => [l.label, l.amount ? aed(l.amount) : 'Included'])
+      : [...PACKAGES[d.plan].items.map((i) => [i, 'Included']), ...q.lines.slice(1).map((l) => [l.label, aed(l.amount)])];
+    if (chosen().video && d.characters !== INCLUDED_CHARACTERS) rows.push(['Characters', String(d.characters)]);
+    return html`${rows.map(([label, amount]) => html`<li><span>${label}</span><b>${amount}</b></li>`)}
+      ${!rows.length && html`<li><span>Choose at least one service.</span></li>`}`;
+  };
+
+  let artShown = d.plan;
+  function update() {
     // A standard logo comes with a video, so it goes when the video does.
     const standard = form.querySelector('[name=logo][value=normal]');
     standard.disabled = !form.elements.video.checked;
     if (standard.disabled && standard.checked) form.querySelector('[name=logo][value=none]').checked = true;
-    const values = read();
-    sessionStorage.setItem(DRAFT, JSON.stringify(values));
-    form.querySelector('[data-custom]').hidden = values.plan !== 'custom';
-    form.querySelector('[data-people]').hidden = values.plan === 'custom' && !values.video;
-    form.querySelector('[name=characters]').value = characters;
-    let price;
-    try {
-      price = quote(values, prices);
-    } catch (error) {
-      price = { lines: [{ label: error.message }], total: 0 };
+    read();
+    saveDraft({ ...d, step });
+    const choice = chosen();
+    const q = price();
+    $('[data-own]').hidden = d.plan !== 'custom';
+    $('[data-people]').hidden = !choice.video;
+    $('[data-characters]').textContent = d.characters;
+    $('[data-count="-1"]').disabled = d.characters <= 1;
+    $('[data-count="1"]').disabled = d.characters >= MAX_CHARACTERS;
+    $('[data-files-title]').textContent = choice.video || choice.image ? 'Reference photos and logo' : 'Your current logo or ideas';
+
+    const art = $('[data-art]');
+    art.src = `/assets/${PACKAGES[d.plan].art}`;
+    art.classList.toggle('is-photo', d.plan === 'custom');
+    if (artShown !== d.plan && !reducedMotion()) gsap.fromTo(art, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(1.6)' });
+    artShown = d.plan;
+    $('[data-name]').textContent = PACKAGES[d.plan].name;
+    $('[data-base]').textContent = d.plan === 'custom' ? '' : aed(prices[d.plan]);
+    const rows = String(summaryRows(q));
+    page.querySelector('.osum [data-lines]').innerHTML = rows;
+    bar.querySelector('[data-lines]').innerHTML = rows;
+    const saving = d.plan === 'package3' ? luxurySaving(prices) : 0;
+    $('[data-saving]').hidden = !saving;
+    $('[data-saving]').textContent = `You save ${aed(saving)}`;
+    countTo($('[data-total]'), q.total, aed);
+    countTo(bar.querySelector('[data-total]'), q.total, aed);
+    $('[data-said]').textContent = aed(q.total);
+    buttons();
+  }
+
+  // ---------- Reference photos ----------
+  const thumbs = $('[data-thumbs]');
+  function paintFiles() {
+    thumbs.innerHTML = String(html`${files().map((f) => html`
+      <li class="ref-file is-${f.status}" data-id="${f.id}">
+        ${f.url ? html`<img src="${f.url}" alt="">` : html`<span class="ref-blank">${icon('M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4')}</span>`}
+        <div>
+          <span class="ref-name">${f.name}</span>
+          ${f.status === 'uploading' && html`<progress max="100" value="${Math.round(f.progress)}" aria-label="Upload progress"></progress>`}
+          ${f.status === 'done' && html`<small>${megabytes(f.size)}</small>`}
+          ${f.status === 'error' && html`<small class="field-error">${f.error}</small>`}
+        </div>
+        <span class="ref-actions">
+          ${f.status === 'error' && f.file && html`<button type="button" class="link" data-retry>Retry</button>`}
+          <button type="button" class="link" data-replace>Replace</button>
+          <button type="button" class="link" data-remove>Remove</button>
+        </span>
+      </li>`)}`);
+  }
+  openFiles(me?.id ?? null, saved.files, () => {
+    paintFiles();
+    saveDraft({ files: savedFiles() });
+    if (step === 3) review();
+    buttons();
+  });
+  paintFiles();
+
+  const picker = $('[data-picker]');
+  const replacer = $('[data-replacer]');
+  let replacing = null;
+  const take = (list, replace) => {
+    if (!me) return toast('Sign in first to add photos.', true);
+    const problems = addFiles([...list], uploadRules, replace);
+    showError('files', problems[0] || '');
+  };
+  picker.addEventListener('change', () => { take(picker.files); picker.value = ''; });
+  replacer.addEventListener('change', () => { take(replacer.files, replacing); replacer.value = ''; });
+  const zone = $('[data-drop]');
+  for (const type of ['dragenter', 'dragover']) zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.add('is-over'); });
+  for (const type of ['dragleave', 'drop']) zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.remove('is-over'); });
+  zone.addEventListener('drop', (e) => take(e.dataTransfer.files));
+
+  // ---------- Checking and moving on ----------
+  function showError(name, message) {
+    const el = $(`[data-error="${name}"]`);
+    el.textContent = message;
+    el.hidden = !message;
+    if (form.elements[name] instanceof HTMLElement) form.elements[name].setAttribute('aria-invalid', String(Boolean(message)));
+  }
+  const WRONG = {
+    name: () => !d.name.trim() && 'Enter your name.',
+    phone: () => !phoneOk(d.phone) && 'Enter a valid mobile number, for example 050 123 4567.',
+    occasion: () => !d.occasion && 'Choose the occasion.',
+    brief: () => !d.brief.trim() && 'Tell us what your design should say and show.',
+    files: () => files().some((f) => f.status === 'error') && 'Retry or remove the photo that did not upload.',
+  };
+  /** The first step that still needs something, or 4 when everything is there. */
+  const firstGap = () => (!price().total ? 1 : Object.values(WRONG).some((check) => check()) ? 2 : 4);
+
+  function validate(which) {
+    if (which === 1) {
+      if (price().total) return true;
+      toast('Choose at least one service.', true);
+      return false;
     }
-    form.querySelector('.calc .btn').disabled = !price.total;
-    form.querySelector('[data-lines]').innerHTML = String(html`${price.lines.map((l) =>
-      html`<li><span>${l.label}</span>${l.amount !== undefined && html`<b>${l.amount ? aed(l.amount) : 'Included'}</b>`}</li>`)}`);
-    const total = form.querySelector('[data-total]');
-    if (Number(total.dataset.value) !== price.total) {
-      countTo(total, price.total, aed);
-      total.classList.remove('bump');
-      void total.offsetWidth;
-      total.classList.add('bump');
+    let first = null;
+    for (const [name, check] of Object.entries(WRONG)) {
+      const message = check() || '';
+      showError(name, message);
+      if (message) first ||= name;
+    }
+    if (first) {
+      const el = form.elements[first]?.[0] || form.elements[first] || $('[data-browse]');
+      el?.focus({ preventScroll: true });
+      glideTo($(`[data-error="${first}"]`).closest('.group'));
+    }
+    return !first;
+  }
+
+  let sending = false;
+  function buttons() {
+    const label = step === 1 ? 'Continue to Personalisation' : step === 2 ? 'Continue to Review' : me ? 'Submit Order Request' : 'Sign In & Submit';
+    const blocked = sending || !price().total || (step === 3 && files().some((f) => f.status === 'uploading'));
+    for (const button of [$(`[data-step="${step}"] [data-next]`), $('.osum-cta'), bar.querySelector('[data-next]')]) {
+      button.disabled = blocked;
+      button.classList.toggle('is-busy', sending);
+      const short = button.closest('#orderbar') ? (step === 3 ? (me ? 'Submit' : 'Sign In & Submit') : 'Continue') : label;
+      button.textContent = sending ? 'Sending your request…' : short;
+    }
+  }
+
+  function review() {
+    const choice = chosen();
+    const q = price();
+    const part = (title, to, body) => html`
+      <section class="review">
+        <header><h3>${title}</h3><button type="button" class="link" data-go="${to}" aria-label="Edit ${title}">Edit</button></header>
+        ${body}
+      </section>`;
+    const facts = (list) => html`<dl>${list.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
+    $('[data-review]').innerHTML = String(html`
+      ${part('Your package', 1, html`
+        ${facts([['Package', PACKAGES[d.plan].name], choice.video && ['Characters', String(choice.characters)]])}
+        <ul class="review-lines">${summaryRows(q)}</ul>
+        <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>`)}
+      ${part('Contact details', 2, facts([['Full name', d.name], ['Mobile number', d.phone]]))}
+      ${part('Occasion details', 2, facts([['Occasion', d.occasion], ['Needed by', d.neededBy || 'No date given']]))}
+      ${part('Design brief', 2, html`<p class="review-brief">${d.brief}</p>`)}
+      ${part('Reference files', 2, files().length
+        ? html`<ul class="review-files">${files().map((f) => html`<li>${f.url && html`<img src="${f.url}" alt="">`}<span>${f.name}</span></li>`)}</ul>`
+        : html`<p>No files added.</p>`)}`);
+  }
+
+  // ---------- Steps ----------
+  function show(to, { move = true } = {}) {
+    read();
+    // Nobody skips past something that is missing.
+    const next = Math.min(to, firstGap() === 4 ? 3 : firstGap());
+    const forward = next >= step;
+    step = next;
+    saveDraft({ ...d, step });
+    page.querySelectorAll('.wiz-step').forEach((el) => { el.hidden = Number(el.dataset.step) !== step; });
+    const gap = firstGap();
+    stepsNav.querySelectorAll('.step').forEach((button) => {
+      const n = Number(button.dataset.go);
+      const done = n < step;
+      button.classList.toggle('is-done', done);
+      button.querySelector('.step-no').innerHTML = done ? String(icon('M5 12.500l4.500 4.500L19 7.500')) : n;
+      button.disabled = n > step && n > gap;
+      if (n === step) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    });
+    bubble.moveTo(stepsNav.querySelector('[aria-current]'));
+    if (step === 3) review();
+    update();
+    if (!move) return;
+    const panel = $(`[data-step="${step}"]`);
+    if (!reducedMotion()) gsap.fromTo(panel, { opacity: 0, x: forward ? 26 : -26 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out', clearProps: 'opacity,transform' });
+    panel.querySelector('h2').focus({ preventScroll: true });
+    if (stepsNav.getBoundingClientRect().top < 0 || panel.getBoundingClientRect().top < 0) glideTo(stepsNav);
+  }
+
+  // ---------- Sending ----------
+  let stopDust = () => {};
+  function confirmed(created) {
+    stopDust();
+    bar.remove();
+    document.body.classList.remove('has-orderbar', 'bar-open');
+    root.innerHTML = String(html`
+      <section class="section done">
+        <div class="done-bloom" aria-hidden="true" data-dust="emblem">
+          <img src="/assets/services/${d.plan === 'custom' ? 'essential' : PACKAGES[d.plan].name.toLowerCase()}.webp" alt="">
+          ${Array.from({ length: 14 }, (_, i) => html`<i style="--a:${i * 26}deg;--r:${90 + (i % 3) * 26}px;--t:${(i % 5) * 0.08}s"></i>`)}
+        </div>
+        <h1 tabindex="-1">Your Story Begins Here</h1>
+        ${divider}
+        <p>Your order request has been received. We’ll notify you once it has been reviewed.</p>
+        <p class="done-number"><span>Order reference</span><b dir="ltr">${created.number}</b></p>
+        <div class="wiz-actions">
+          <a class="orb how-cta wiz-next" href="/orders">View my order</a>
+          <a class="orb how-cta wiz-back" href="/">Back to home</a>
+        </div>
+      </section>`);
+    jumpToTop();
+    root.querySelector('h1').focus({ preventScroll: true });
+    stopDust = startPageDust(root.querySelector('.done'));
+  }
+
+  function submit() {
+    if (!user()) return needSignIn('/order');
+    if (sending) return;
+    if (firstGap() !== 4) {
+      show(firstGap());
+      if (firstGap() === 2) validate(2);
+      return;
+    }
+    sending = true;
+    buttons();
+    api('/orders', {
+      method: 'POST',
+      body: { ...chosen(), name: d.name, phone: d.phone, occasion: d.occasion, neededBy: d.neededBy, brief: d.brief, references: uploadedKeys() },
+    }).then(({ order: created }) => {
+      sessionStorage.removeItem(DRAFT);
+      clearFiles();
+      // If the visitor has already moved on, the notification tells them.
+      if (page.isConnected) confirmed(created);
+      else toast(`Request ${created.number} sent. We will notify you when it is approved.`);
+    }).catch((error) => {
+      sending = false;
+      // A photo the server no longer has has to be added again.
+      if (/upload/i.test(error.message)) clearFiles();
+      toast(error.message, true);
+      if (page.isConnected) { paintFiles(); buttons(); }
+    });
+  }
+
+  // ---------- Events ----------
+  form.addEventListener('input', (e) => {
+    if (e.target.type === 'file') return;
+    update();
+    if (e.target.name && $(`[data-error="${e.target.name}"]:not([hidden])`) && !WRONG[e.target.name]()) showError(e.target.name, '');
+    // What can be skipped to depends on what is filled in.
+    const gap = firstGap();
+    stepsNav.querySelectorAll('.step').forEach((b) => { b.disabled = Number(b.dataset.go) > step && Number(b.dataset.go) > gap; });
+  });
+  form.addEventListener('submit', (e) => e.preventDefault());
+  const click = (e) => {
+    const target = e.target.closest('button');
+    if (!target || target.disabled) return;
+    const { count, go: to } = target.dataset;
+    const id = Number(target.closest('.ref-file')?.dataset.id);
+    if (count) {
+      d.characters = Math.min(MAX_CHARACTERS, Math.max(1, d.characters + Number(count)));
+      update();
+    } else if (to) show(Number(to));
+    else if ('next' in target.dataset) {
+      if (step === 3) submit();
+      else { read(); if (validate(step)) show(step + 1); }
+    } else if ('browse' in target.dataset) picker.click();
+    else if ('signIn' in target.dataset) { saveDraft({ ...d, step }); needSignIn('/order'); }
+    else if ('retry' in target.dataset) retryFile(id);
+    else if ('remove' in target.dataset) removeFile(id);
+    else if ('replace' in target.dataset) { replacing = id; replacer.click(); }
+    else if (target.classList.contains('bar-total')) {
+      const sheet = bar.querySelector('.bar-sheet');
+      sheet.hidden = !sheet.hidden;
+      document.body.classList.toggle('bar-open', !sheet.hidden);
+      target.setAttribute('aria-expanded', String(!sheet.hidden));
+      target.querySelector('.bar-more').textContent = sheet.hidden ? 'View summary' : 'Hide summary';
     }
   };
+  page.addEventListener('click', click);
+  bar.addEventListener('click', click);
+  // The bar makes way for the keyboard.
+  const typing = (e) => bar.classList.toggle('is-away', e.type === 'focusin' && e.target.matches('input:not([type=radio],[type=checkbox]), textarea'));
+  form.addEventListener('focusin', typing);
+  form.addEventListener('focusout', typing);
 
-  form.addEventListener('input', update);
-  form.querySelectorAll('[data-count]').forEach((b) => b.addEventListener('click', () => {
-    characters = Math.min(MAX_CHARACTERS, Math.max(1, characters + Number(b.dataset.count)));
-    update();
-  }));
+  d.characters = Math.min(MAX_CHARACTERS, Math.max(1, Number(d.characters) || INCLUDED_CHARACTERS));
+  const wanted = d.step;
   update();
+  show(wanted, { move: false });
+  stopDust = startPageDust(page);
 
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!user()) return needSignIn('/order');
-    if (!form.reportValidity()) return;
-    const files = form.elements.references.files;
-    if (files.length > 6) return toast('Choose up to 6 photos.', true);
-    const values = read();
-    busy(form.querySelector('.calc .btn'), async () => {
-      const references = [];
-      for (const file of files) {
-        toast(`Uploading ${file.name}…`);
-        references.push(await uploadFile(file, 'reference'));
-      }
-      const { order: created } = await api('/orders', { method: 'POST', body: { ...values, references } });
-      sessionStorage.removeItem(DRAFT);
-      toast(`Request ${created.number} sent. We will notify you when it is approved.`);
-      go('/orders');
-    });
-  });
+  return () => {
+    stopDust();
+    bar.remove();
+    document.body.classList.remove('has-orderbar', 'bar-open');
+    openFiles(me?.id ?? null, null, () => saveDraft({ files: savedFiles() }));
+  };
 }
 
 /** Buying a ready-made design: confirm details, then go to Ziina. */

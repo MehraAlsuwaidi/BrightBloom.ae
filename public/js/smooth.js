@@ -8,8 +8,7 @@ let smoother = null;
 // CSS "position: sticky" does not work inside the moving content, so these are held in place here.
 const STUCK = [
   { select: '#header', top: 10 },
-  { select: '.calc', top: 84, media: '(min-width: 901px)' },
-  { select: '.calc', bottom: 84, media: '(max-width: 900px)' },
+  { select: '.osum', top: 92, media: '(min-width: 1024px)' },
 ];
 const offsets = new WeakMap();
 

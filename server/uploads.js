@@ -14,6 +14,9 @@ const PURPOSES = {
   },
 };
 
+/** What a customer may attach to an order, so the form can say so before uploading. */
+export const REFERENCE_RULES = { types: Object.keys(PURPOSES.reference.types), maxMb: PURPOSES.reference.maxMb };
+
 export function createUploads(db, storage) {
   const max = (purpose) => PURPOSES[purpose].maxMb * 1024 * 1024;
 

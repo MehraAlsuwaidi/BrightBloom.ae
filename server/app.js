@@ -7,7 +7,7 @@ import { HttpError } from './http.js';
 import { createZiina } from './ziina.js';
 import { createOrders, STATUSES, OCCASIONS } from './orders.js';
 import { createStorage } from './storage.js';
-import { createUploads } from './uploads.js';
+import { createUploads, REFERENCE_RULES } from './uploads.js';
 import { adminRoutes } from './admin.js';
 
 // Read this way, so Vercel knows to ship the file with the server.
@@ -100,7 +100,7 @@ export function createApp(config) {
     ]);
     res.json({
       user: publicUser(req.user),
-      prices, whatsapp, instagram, occasions: OCCASIONS, statuses: STATUSES,
+      prices, whatsapp, instagram, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
       googleClientId: config.googleClientId,
       phoneLogin: Boolean(config.twilio || config.demo),
       demo: config.demo,
