@@ -741,7 +741,6 @@ td select { padding: 6px 10px !important; }
 .pkg-card > * { grid-area: 1 / 1; }
 .pkg-fill, .pkg-frame { pointer-events: none; border-style: solid; border-color: transparent; border-width: 33.156cqw 0 24.655cqw;
   border-image: url(/assets/order/card-ivory.webp) 312 0 232 fill / 33.156cqw 0 24.655cqw stretch; }
-.pkg-fill.is-chosen { border-image-source: url(/assets/order/card-blush.webp); opacity: 0; transition: opacity .3s; }
 .pkg-frame { border-image-source: url(/assets/frame/champagne-fleur.webp); z-index: 2; }
 .pkg-body { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 17cqw 10cqw 9cqw; }
 .pkg-art { width: 40cqw; height: 40cqw; object-fit: contain; }
@@ -753,7 +752,6 @@ td select { padding: 6px 10px !important; }
 .pkg-mark { display: grid; place-items: center; width: 26px; height: 26px; margin-top: auto; border-radius: 50%; border: 1.5px solid var(--wine); color: transparent; }
 .pkg-mark svg { width: 15px; height: 15px; }
 .pkg:hover .pkg-card { translate: 0 -3px; }
-.pkg input:checked + .pkg-card .is-chosen { opacity: 1; }
 .pkg input:checked + .pkg-card .pkg-mark { background: var(--wine); color: #fdf1e6; }
 .pkg input:focus-visible + .pkg-card { outline: 3px solid var(--rose); outline-offset: 2px; border-radius: 24px; }
 .wiz-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(14px, 2vw, 24px); align-items: start; }
@@ -869,7 +867,7 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
   .ref-actions { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pkg-card, .pkg-fill.is-chosen, .segments span, .occasion span { transition: none; }
+  .pkg-card, .segments span, .occasion span { transition: none; }
   .done-bloom img { animation: none; }
   .done-bloom i { display: none; }
 }

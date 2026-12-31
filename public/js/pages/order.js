@@ -63,7 +63,7 @@ export function order(root) {
     <label class="pkg">
       <input type="radio" name="plan" value="${plan}" ${d.plan === plan && 'checked'}>
       <span class="pkg-card" data-dust="frame">
-        <span class="pkg-fill" aria-hidden="true"></span><span class="pkg-fill is-chosen" aria-hidden="true"></span><span class="pkg-frame" aria-hidden="true"></span>
+        <span class="pkg-fill" aria-hidden="true"></span><span class="pkg-frame" aria-hidden="true"></span>
         <span class="pkg-body">
           <img class="pkg-art" src="/assets/${p.art}" alt="" width="420" height="420" data-dust="emblem">
           <b data-clear>${p.name}</b>
