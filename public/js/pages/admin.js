@@ -1,5 +1,6 @@
 import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, refreshSite, isVideo, uploadFile } from '../core.js';
 import { t } from '../i18n.js';
+import { swatchRow } from '../colour-picker.js';
 
 const TABS = [
   ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['works', 'Portfolio'], ['products', 'Products'],
@@ -72,7 +73,7 @@ async function ordersTab(body) {
           </dl>
           <p class="breakdown">${o.details.lines.map((l) => `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}`).join(t(', '))}</p>
           ${o.details.colours?.length > 0 && html`
-            <ul class="colour-row" aria-label="Preferred colours">${o.details.colours.map((hex) => html`<li><span class="swatch" style="background:${hex}"></span><bdi>${hex}</bdi></li>`)}</ul>`}
+            <div role="group" aria-label="Preferred colours">${swatchRow(o.details.colours)}</div>`}
           ${o.details.brief && html`<p class="note">${o.details.brief}</p>`}
           <div class="actions">
             ${o.references.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>Photo: ${f.name}</a>`)}

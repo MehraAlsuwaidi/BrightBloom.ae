@@ -3,7 +3,7 @@ import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reduce
 import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress } from '../pricing.js';
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
-import { colourPicker } from '../colour-picker.js';
+import { colourPicker, swatchRow } from '../colour-picker.js';
 import { logoTips } from '../logo-tip.js';
 import { gsap } from '../vendor/gsap.js';
 import { countTo } from '../motion.js';
@@ -514,7 +514,7 @@ export function order(root) {
       ${part('Request details', 2, html`${facts([['Delivery date', d.neededBy], ['Names', namesOf(d).join(', ')]])}
         ${d.colours.length > 0 && html`
         <p class="review-brief"><small>Preferred colours</small></p>
-        <ul class="colour-row">${d.colours.map((hex) => html`<li><span class="swatch" style="background:${hex}"></span><bdi>${hex}</bdi></li>`)}</ul>`}${briefParts(d).filter(([label]) => label !== 'Names').map(([label, value]) => html`
+        ${swatchRow(d.colours)}`}${briefParts(d).filter(([label]) => label !== 'Names').map(([label, value]) => html`
         <p class="review-brief"><small>${label}</small><span>${value}</span></p>`)}`)}
       ${part('References', 2, files().length
         ? html`<ul class="review-files">${files().map((f) => html`<li>${f.url && html`<img src="${f.url}" alt="">`}<span>${f.name}</span></li>`)}</ul>`

@@ -26,6 +26,15 @@ function toHsv(hex, previousHue = 0) {
   return { h, s: v ? d / v : 0, v };
 }
 
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
+
+/** The face of a swatch card: the colour itself, with its HEX and RGB values under it. */
+export const swatchFace = (hex) => html`<span class="swatch-colour" style="background:${hex}"></span>
+  <span class="swatch-code"><bdi>${hex}</bdi><small dir="ltr">RGB ${rgb(hex)}</small></span>`;
+
+/** Chosen colours shown as swatch cards, with nothing to press. */
+export const swatchRow = (colours) => html`<ul class="colour-row">${colours.map((hex) => html`<li class="swatch-card">${swatchFace(hex)}</li>`)}</ul>`;
+
 /** Fills `host`. `onChange` gets the new list of HEX values. Returns { close, destroy }. */
 export function colourPicker(host, { colours = [], onChange }) {
   let list = [...new Set(colours.map(toHex).filter(Boolean))].slice(0, MAX_COLOURS);
@@ -35,7 +44,8 @@ export function colourPicker(host, { colours = [], onChange }) {
   host.innerHTML = String(html`
     <ul class="palette-list" data-cp-list></ul>
     <div class="palette-tools">
-      <button type="button" class="palette-add" data-cp-add aria-haspopup="dialog">+ Add colour</button>
+      <button type="button" class="palette-add" data-cp-add aria-haspopup="dialog" aria-label="Add colour" title="Add colour">
+        <span class="orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>
       <button type="button" class="link" data-cp-clear>Clear all</button>
     </div>
     <p class="sr-only" aria-live="polite" data-cp-said></p>`);
@@ -43,9 +53,9 @@ export function colourPicker(host, { colours = [], onChange }) {
 
   function paint() {
     $('[data-cp-list]').innerHTML = String(html`${list.map((hex, i) => html`
-      <li class="chip-colour">
+      <li class="chip-colour swatch-card">
         <button type="button" class="chip-edit" data-cp-edit="${i}" aria-label="${`Edit colour ${hex}`}" aria-haspopup="dialog">
-          <span class="swatch" style="background:${hex}"></span><bdi>${hex}</bdi></button>
+          ${swatchFace(hex)}</button>
         <button type="button" class="chip-remove" data-cp-remove="${i}" aria-label="${`Remove colour ${hex}`}">×</button>
       </li>`)}`);
     $('[data-cp-add]').hidden = list.length >= MAX_COLOURS;
