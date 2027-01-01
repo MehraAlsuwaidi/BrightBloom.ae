@@ -30,8 +30,12 @@ const PACKAGES = {
     items: ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'] },
   custom: { name: 'Custom', art: 'order/palette.webp', items: ['Choose your own services'] },
 };
-const BRIEF = [['names', 'Names and wording'], ['story', 'Story and instructions']];
-const composeBrief = (d) => BRIEF.filter(([key]) => d[key].trim()).map(([key, label]) => `${label}: ${d[key].trim()}`).join('\n');
+const MAX_NAMES = 10;
+const namesOf = (d) => d.nameList.slice(0, d.nameCount).map((n) => n.trim());
+/** The written parts of a request, in the order the form asks for them. */
+const briefParts = (d) => [['Names', namesOf(d).filter(Boolean).join(', ')], ['Text', d.wording.trim()], ['Other information', d.story.trim()]]
+  .filter(([, value]) => value);
+const composeBrief = (d) => briefParts(d).map(([label, value]) => `${label}: ${value}`).join('\n');
 const characterCount = (n) => (n === 1 ? '1 character' : `${n} characters`);
 
 const icon = (d) => html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -45,6 +49,8 @@ const OCCASION_ICONS = {
 };
 const sparkle = html`<svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg>`;
 const divider = html`<div class="divider" aria-hidden="true">${sparkle}</div>`;
+/** A section heading's divider, with a little dust around it. */
+const rule = html`<div class="divider" aria-hidden="true" data-dust="divider">${sparkle}</div>`;
 const phoneOk = (value) => /^(\+[1-9]\d{7,14}|00\d{8,16}|05\d{8}|5\d{8}|971\d{8,9})$/.test(value.replace(/[\s\-().]/g, ''));
 const megabytes = (n) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MB`;
 
@@ -54,8 +60,13 @@ export function order(root) {
   const saved = loadDraft();
   const d = {
     plan: 'package1', characters: INCLUDED_CHARACTERS, logo: 'normal', image: false, video: true,
-    occasion: '', neededBy: '', names: '', story: saved.brief || '', step: 1, ...saved,
+    occasion: '', neededBy: '', wording: '', story: saved.brief || '', step: 1, ...saved,
   };
+  // Names and wording used to share one box. What was typed there becomes the text.
+  if (d.names) d.wording = [d.wording, d.names].filter(Boolean).join('\n');
+  d.names = ''; // saved empty, or the next visit would move it across again
+  d.nameList = Array.isArray(d.nameList) ? d.nameList.map(String) : [''];
+  d.nameCount = Math.min(MAX_NAMES, Math.max(1, Number(d.nameCount) || 1));
   // Colours used to be a line of text. What was typed there moves into the story.
   if (!Array.isArray(d.colours)) {
     if (d.colours) d.story = [d.story, `Colours and theme: ${d.colours}`].filter(Boolean).join('\n');
@@ -91,8 +102,8 @@ export function order(root) {
       <b>${cost}</b>
     </label>`;
   const problem = (name) => html`<small class="field-error" id="err-${name}" data-error="${name}" hidden></small>`;
-  const area = (name, label, max, rows, placeholder, required) => html`
-    <label>${label}<textarea name="${name}" rows="${rows}" maxlength="${max}" ${required && 'required'} aria-describedby="err-${name}" placeholder="${placeholder}">${d[name]}</textarea>${required && problem(name)}</label>`;
+  const area = (name, label, max, rows, placeholder) => html`
+    <label data-clear>${label}<textarea name="${name}" rows="${rows}" maxlength="${max}" placeholder="${placeholder}">${d[name]}</textarea></label>`;
 
   root.innerHTML = String(html`
     <section class="section wiz">
@@ -149,54 +160,76 @@ export function order(root) {
             </section>
 
             <section class="wiz-step" data-step="2" aria-labelledby="h-step2" hidden>
-              <div class="panel" data-clear>
-                <h2 id="h-step2" tabindex="-1">Personalise your design</h2>
+              <div class="panel brief">
+                <h2 id="h-step2" tabindex="-1" class="sr-only">Personalise your design</h2>
+                <fieldset class="group" aria-describedby="err-occasion">
+                  <legend data-clear>Occasion category</legend>${rule}
+                  <div class="occasions" data-dust="cta">
+                    ${occasions.map((o, i) => html`
+                      <label class="occasion" data-clear><input type="radio" name="occasion" value="${o}" ${d.occasion === o && 'checked'}>
+                        <span class="orb occ-orb" style="--i:${i}">${icon(OCCASION_ICONS[o] || OCCASION_ICONS.Other)}</span><em>${o}</em></label>`)}
+                  </div>
+                  ${problem('occasion')}
+                </fieldset>
+
                 <fieldset class="group">
-                  <legend>Contact details</legend>
-                  <div class="fields">
+                  <legend data-clear>Contact details</legend>${rule}
+                  <div class="fields" data-clear>
                     <label>Full name<input name="name" autocomplete="name" required maxlength="80" value="${d.name}" aria-describedby="err-name">${problem('name')}</label>
                     <label>Mobile number<input name="phone" type="tel" autocomplete="tel" required dir="ltr" placeholder="+971 50 123 4567" value="${d.phone}" aria-describedby="err-phone">${problem('phone')}</label>
                   </div>
                 </fieldset>
 
-                <fieldset class="group" aria-describedby="err-occasion">
-                  <legend>Occasion details</legend>
-                  <div class="occasions">
-                    ${occasions.map((o) => html`
-                      <label class="occasion"><input type="radio" name="occasion" value="${o}" ${d.occasion === o && 'checked'}>
-                        <span>${icon(OCCASION_ICONS[o] || OCCASION_ICONS.Other)}<em>${o}</em></span></label>`)}
-                  </div>
-                  ${problem('occasion')}
-                  <label class="date">Delivery date (subject to approval)<input name="neededBy" type="date" required min="${dateAhead(DELIVERY.min)}" max="${dateAhead(DELIVERY.max)}" value="${d.neededBy}" aria-describedby="date-rule err-neededBy">${problem('neededBy')}</label>
-                  <p class="date-rule" id="date-rule">${`Choose ${DELIVERY.min} to ${DELIVERY.max} days from today. Sooner than ${DELIVERY.standard} days is express, ${aed(prices.express)} extra.`}</p>
-                </fieldset>
-
                 <fieldset class="group">
-                  <legend>Design brief</legend>
+                  <legend data-clear>Request details</legend>${rule}
                   <div class="stack">
-                    ${area('names', 'Names and wording to include', 400, 3, 'The names, date and words to show.', true)}
-                    <div class="colour-field" role="group" aria-labelledby="colours-label" aria-describedby="colours-help">
+                    <div data-clear>
+                      <label class="date">Delivery date (subject to approval)<input name="neededBy" type="date" required min="${dateAhead(DELIVERY.min)}" max="${dateAhead(DELIVERY.max)}" value="${d.neededBy}" aria-describedby="date-rule err-neededBy">${problem('neededBy')}</label>
+                      <p class="date-rule" id="date-rule">${`Choose ${DELIVERY.min} to ${DELIVERY.max} days from today. Sooner than ${DELIVERY.standard} days is express, ${aed(prices.express)} extra.`}</p>
+                    </div>
+                    <div class="name-field" role="group" aria-labelledby="names-label" data-clear>
+                      <div class="name-count">
+                        <span class="colour-label" id="names-label">Number of names</span>
+                        <div class="people-count">
+                          <button type="button" class="orb step-btn" data-names="-1" aria-label="Fewer names">−</button>
+                          <output data-name-count aria-live="polite"></output>
+                          <button type="button" class="orb step-btn" data-names="1" aria-label="More names">+</button>
+                        </div>
+                      </div>
+                      <div class="name-list" data-name-list></div>
+                      ${problem('names')}
+                    </div>
+                    ${area('wording', 'Text to show (optional)', 400, 3, 'The words, date or message to show.')}
+                    <div class="colour-field" role="group" aria-labelledby="colours-label" aria-describedby="colours-help" data-clear>
                       <span class="colour-label" id="colours-label">Preferred colours (optional)</span>
                       <p class="colour-help" id="colours-help">Choose colours you would like us to use in your design.</p>
                       <div data-colours></div>
                     </div>
-                    ${area('story', 'Story, concept or special instructions', 1100, 5, 'Tell us the story you would like us to bring to life.')}
+                    ${area('story', 'Other information (optional)', 900, 4, 'Your story, theme or anything else we should know.')}
                   </div>
                 </fieldset>
 
                 <fieldset class="group">
-                  <legend data-files-title></legend>
-                  <div class="drop" data-drop>
-                    ${icon('M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3')}
-                    ${me ? html`<p>Drag your photos here, or</p><button type="button" class="orb mini" data-browse>Browse files</button>`
-                      : html`<p>Sign in to add photos. What you have typed is kept.</p><button type="button" class="orb mini" data-sign-in>Sign in</button>`}
-                    <small>${`Up to ${MAX_FILES} pictures, JPG, PNG or WebP, ${uploadRules.maxMb} MB each.`}</small>
-                    <input type="file" data-picker multiple hidden accept="${uploadRules.types.join(',')}">
-                    <input type="file" data-replacer hidden accept="${uploadRules.types.join(',')}">
+                  <legend data-clear>References</legend>${rule}
+                  <p class="ref-what" data-files-title data-clear></p>
+                  <div class="ref-layout" data-clear>
+                    <div class="drop" data-drop>
+                      ${icon('M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3')}
+                      ${me ? html`<p>Drag your photos here, or</p><button type="button" class="orb mini" data-browse>Browse files</button>`
+                        : html`<p>Sign in to add photos. What you have typed is kept.</p><button type="button" class="orb mini" data-sign-in>Sign in</button>`}
+                      <small>${`Up to ${MAX_FILES} pictures, JPG, PNG or WebP, ${uploadRules.maxMb} MB each.`}</small>
+                      <input type="file" data-picker multiple hidden accept="${uploadRules.types.join(',')}">
+                      <input type="file" data-replacer hidden accept="${uploadRules.types.join(',')}">
+                    </div>
+                    <aside class="side-note">
+                      ${icon('M4 20l1.300-4A8 8 0 1 1 8 18.700zM9 9.500c0 3 2.500 5.500 5.500 5.500')}
+                      <p>Images can be sent through WhatsApp with the same registered phone number.</p>
+                      <a class="orb mini" href="https://wa.me/${state.site.whatsapp}" target="_blank" rel="noopener">Open WhatsApp</a>
+                    </aside>
                   </div>
                   <ul class="ref-files" data-thumbs></ul>
                   ${problem('files')}
-                  <p class="privacy-note">Please share only pictures you have permission to give us.</p>
+                  <p class="privacy-note" data-clear>Please share only pictures you have permission to give us.</p>
                 </fieldset>
               </div>
               <button type="button" class="orb mini back-link" data-go="1"><span class="arrow" aria-hidden="true">←</span> Back to packages</button>
@@ -256,13 +289,31 @@ export function order(root) {
 
   // ---------- What is chosen ----------
   const read = () => {
+    readNames();
     const data = new FormData(form);
     Object.assign(d, {
       plan: data.get('plan'), video: data.has('video'), image: data.has('image'), logo: data.get('logo') || 'normal',
       name: data.get('name'), phone: data.get('phone'), occasion: data.get('occasion') || '',
-      neededBy: data.get('neededBy'), names: data.get('names'), story: data.get('story'),
+      neededBy: data.get('neededBy'), wording: data.get('wording'), story: data.get('story'),
     });
   };
+  // ---------- One box for each name ----------
+  function paintNames({ animate = false } = {}) {
+    const list = $('[data-name-list]');
+    while (list.children.length > d.nameCount) list.lastElementChild.remove();
+    while (list.children.length < d.nameCount) {
+      const i = list.children.length;
+      const label = document.createElement('label');
+      label.innerHTML = String(html`<span>${`Name ${i + 1}`}</span><input name="person" maxlength="60" required aria-describedby="err-names" value="${d.nameList[i] || ''}">`);
+      list.append(label);
+      if (animate && !reducedMotion()) gsap.from(label, { opacity: 0, y: 14, scale: 0.96, duration: 0.45, ease: 'back.out(1.7)', clearProps: 'opacity,transform' });
+    }
+    $('[data-name-count]').textContent = d.nameCount;
+    $('[data-names="-1"]').disabled = d.nameCount <= 1;
+    $('[data-names="1"]').disabled = d.nameCount >= MAX_NAMES;
+  }
+  const readNames = () => form.querySelectorAll('[name=person]').forEach((input, i) => { d.nameList[i] = input.value; });
+
   /** The choice as it will be ordered: a package comes with its own logo and card. */
   const chosen = () => {
     const p = PACKAGES[d.plan];
@@ -403,7 +454,7 @@ export function order(root) {
     phone: () => !phoneOk(d.phone) && 'Enter a valid mobile number, for example 050 123 4567.',
     occasion: () => !d.occasion && 'Choose the occasion.',
     neededBy: () => deliveryProblem(d.neededBy),
-    names: () => !d.names.trim() && 'Tell us the names and wording to include.',
+    names: () => namesOf(d).some((n) => !n) && 'Enter each name, or lower the number of names.',
     files: () => files().some((f) => f.status === 'error') && 'Retry or remove the photo that did not upload.',
   };
   /** The first step that still needs something, or 4 when everything is there. */
@@ -416,13 +467,15 @@ export function order(root) {
       return false;
     }
     let first = null;
+    const empty = [...form.querySelectorAll('[name=person]')].filter((input) => !input.value.trim());
+    form.querySelectorAll('[name=person]').forEach((input) => input.setAttribute('aria-invalid', String(empty.includes(input))));
     for (const [name, check] of Object.entries(WRONG)) {
       const message = check() || '';
       showError(name, message);
       if (message) first ||= name;
     }
     if (first) {
-      const el = form.elements[first]?.[0] || form.elements[first] || $('[data-browse]');
+      const el = first === 'names' ? empty[0] : form.elements[first]?.[0] || form.elements[first] || $('[data-browse]');
       el?.focus({ preventScroll: true });
       glideTo($(`[data-error="${first}"]`).closest('.group'));
     }
@@ -456,13 +509,14 @@ export function order(root) {
           ${facts([['Package', PACKAGES[d.plan].name], choice.video && ['Characters', String(choice.characters)]])}</div>
         <ul class="review-lines">${summaryRows()}</ul>
         <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>`)}
+      ${part('Occasion category', 2, facts([['Occasion', d.occasion]]))}
       ${part('Contact details', 2, facts([['Full name', d.name], ['Mobile number', d.phone]]))}
-      ${part('Occasion details', 2, facts([['Occasion', d.occasion], ['Delivery date', d.neededBy]]))}
-      ${part('Design brief', 2, html`${d.colours.length > 0 && html`
+      ${part('Request details', 2, html`${facts([['Delivery date', d.neededBy], ['Names', namesOf(d).join(', ')]])}
+        ${d.colours.length > 0 && html`
         <p class="review-brief"><small>Preferred colours</small></p>
-        <ul class="colour-row">${d.colours.map((hex) => html`<li><span class="swatch" style="background:${hex}"></span><bdi>${hex}</bdi></li>`)}</ul>`}${BRIEF.filter(([key]) => d[key].trim()).map(([key, label]) => html`
-        <p class="review-brief"><small>${label}</small><span>${d[key]}</span></p>`)}`)}
-      ${part('Reference images', 2, files().length
+        <ul class="colour-row">${d.colours.map((hex) => html`<li><span class="swatch" style="background:${hex}"></span><bdi>${hex}</bdi></li>`)}</ul>`}${briefParts(d).filter(([label]) => label !== 'Names').map(([label, value]) => html`
+        <p class="review-brief"><small>${label}</small><span>${value}</span></p>`)}`)}
+      ${part('References', 2, files().length
         ? html`<ul class="review-files">${files().map((f) => html`<li>${f.url && html`<img src="${f.url}" alt="">`}<span>${f.name}</span></li>`)}</ul>`
         : html`<p>No files added.</p>`)}`);
   }
@@ -495,6 +549,11 @@ export function order(root) {
     const panel = $(`[data-step="${step}"]`);
     if (step === 1 && !reducedMotion()) gsap.fromTo($('[data-pkgs]'), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, clearProps: 'opacity,transform' });
     if (!reducedMotion()) gsap.fromTo(panel, { opacity: 0, x: forward ? 26 : -26 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out', clearProps: 'opacity,transform' });
+    // The sections arrive one after another, and the occasion bubbles pop into place.
+    if (step === 2 && !reducedMotion()) {
+      gsap.fromTo(panel.querySelectorAll('.group'), { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, stagger: 0.1, ease: 'power3.out', clearProps: 'opacity,transform' });
+      gsap.fromTo(panel.querySelectorAll('.occasion'), { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.55, delay: 0.1, stagger: 0.06, ease: 'back.out(1.8)', clearProps: 'opacity,transform' });
+    }
     panel.querySelector('h2').focus({ preventScroll: true });
     if (stepsNav.getBoundingClientRect().top < 0 || panel.getBoundingClientRect().top < 0) glideTo(stepsNav);
   }
@@ -557,7 +616,9 @@ export function order(root) {
   form.addEventListener('input', (e) => {
     if (e.target.type === 'file') return;
     update();
-    if (e.target.name && $(`[data-error="${e.target.name}"]:not([hidden])`) && !WRONG[e.target.name]()) showError(e.target.name, '');
+    const field = e.target.name === 'person' ? 'names' : e.target.name;
+    if (e.target.name === 'person' && e.target.value.trim()) e.target.setAttribute('aria-invalid', 'false');
+    if (field && $(`[data-error="${field}"]:not([hidden])`) && !WRONG[field]()) showError(field, '');
     // What can be skipped to depends on what is filled in.
     const gap = firstGap();
     stepsNav.querySelectorAll('.step').forEach((b) => { b.disabled = Number(b.dataset.go) > step && Number(b.dataset.go) > gap; });
@@ -568,7 +629,13 @@ export function order(root) {
     if (!target || target.disabled) return;
     const { count, go: to } = target.dataset;
     const id = Number(target.closest('.ref-file')?.dataset.id);
-    if (count) {
+    if (target.dataset.names) {
+      read();
+      d.nameCount = Math.min(MAX_NAMES, Math.max(1, d.nameCount + Number(target.dataset.names)));
+      paintNames({ animate: true });
+      if (!WRONG.names()) showError('names', '');
+      update();
+    } else if (count) {
       d.characters = Math.min(MAX_CHARACTERS, Math.max(1, d.characters + Number(count)));
       update();
     } else if (to) show(Number(to));
@@ -605,6 +672,7 @@ export function order(root) {
 
   d.characters = Math.min(MAX_CHARACTERS, Math.max(1, Number(d.characters) || INCLUDED_CHARACTERS));
   const wanted = d.step;
+  paintNames();
   update();
   show(wanted, { move: false });
   stopDust = startPageDust(page, { rich: 1.5 });

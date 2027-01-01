@@ -205,6 +205,14 @@ export const PHRASES = {
   'Logo sample': 'نموذج الشعار',
 
   'Additional charges': 'رسوم إضافية', 'Included with your order': 'مشمول مع طلبك',
+  // Request details
+  'Occasion category': 'فئة المناسبة', 'Request details': 'تفاصيل الطلب', References: 'المراجع', 'Number of names': 'عدد الأسماء',
+  'Fewer names': 'أسماء أقل', 'More names': 'أسماء أكثر', Names: 'الأسماء', Text: 'النص', 'Other information': 'معلومات أخرى',
+  'Text to show (optional)': 'النص المطلوب إظهاره (اختياري)', 'The words, date or message to show.': 'الكلمات أو التاريخ أو الرسالة المطلوب إظهارها.',
+  'Other information (optional)': 'معلومات أخرى (اختياري)', 'Your story, theme or anything else we should know.': 'قصتكم أو الثيم أو أي شيء آخر يجب أن نعرفه.',
+  'Images can be sent through WhatsApp with the same registered phone number.': 'يمكن إرسال الصور عبر واتساب من رقم الهاتف المسجل نفسه.',
+  'Open WhatsApp': 'افتح واتساب', 'Enter each name, or lower the number of names.': 'أدخل كل اسم، أو قلّل عدد الأسماء.',
+
   // The Designs page
   'Designs': 'التصاميم',
   'Customized Designs': 'تصاميم مخصصة',
@@ -292,6 +300,7 @@ export const PATTERNS = [
   [/^Save (.+)$/, ([, price], t) => `وفّر ${t(price)}`],
   [/^(.+) per additional character, starting from the third\.$/, ([, price], t) => `${t(price)} لكل شخصية إضافية، ابتداءً من الثالثة.`],
   [/^First 2 characters included\. (.+) per additional character\.$/, ([, price], t) => `أول شخصيتين مشمولتان. ${t(price)} لكل شخصية إضافية.`],
+  [/^Name (\d+)$/, ([, n]) => `الاسم ${n}`],
   [/^Extra characters × (\d+)$/, ([, n]) => `شخصيات إضافية × ${n}`],
   [/^2 are included\. Each extra character is (.+)\.$/, ([, price], t) => `اثنتان مشمولتان. كل شخصية إضافية بـ ${t(price)}.`],
   [/^(BB-\d+), (.+)$/, ([, number, title], t) => `${number}، ${t(title)}`],
