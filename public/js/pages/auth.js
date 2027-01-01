@@ -1,6 +1,6 @@
 // Sign in and create account: Google, or a mobile number with a password.
 import { html, state, user, api, busy, toast, go, refreshSite } from '../core.js';
-import { startPageDust } from '../fairydust.js';
+import { startSparkles } from '../sparkles.js';
 
 const loadGoogle = () => new Promise((resolve, reject) => {
   if (window.google?.accounts) return resolve();
@@ -21,6 +21,24 @@ function fullPhone(code, typed) {
   return `+${code}${number.replace(/^0/, '')}`;
 }
 
+/** The loading screen's sparkles, rising over the whole window while this page is open. */
+function sparkle(page) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+  const canvas = document.createElement('canvas');
+  canvas.className = 'page-dust';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.append(canvas);
+  const dust = startSparkles(canvas, {
+    // As close together as they look on the loading screen, whatever the window size.
+    count: Math.min(260, Math.round((innerWidth * innerHeight) / 5500)),
+    area: (width, height) => ({ x: width / 2, y: height / 2, rx: width / 2, ry: height / 2 }),
+    // The loading screen's flower is about 180 wide, and the sparkles rise at the same speed as there.
+    pace: 144,
+    keepOff: [...page.querySelectorAll('[data-clear]')],
+  });
+  return () => { dust.stop(); canvas.remove(); };
+}
+
 export function login(root) {
   const params = new URLSearchParams(location.search);
   const requested = params.get('next') || '/orders';
@@ -32,9 +50,7 @@ export function login(root) {
 
   root.innerHTML = String(html`
     <section class="auth-stage">
-      <span class="auth-glow" aria-hidden="true" data-dust="emblem"></span>
-      <span class="auth-glow is-sides" aria-hidden="true" data-dust="frame"></span>
-      <div class="auth-card" data-dust="frame">
+      <div class="auth-card">
         <h1 data-title data-clear></h1>
         <p class="auth-lead" data-lead data-clear></p>
         <form class="auth-form" data-form novalidate>
@@ -51,7 +67,7 @@ export function login(root) {
           <label class="auth-agree" data-up data-clear><input type="checkbox" name="accept"><span>I agree to the <a href="/privacy" target="_blank">Privacy Policy</a></span></label>
           <p class="auth-forgot" data-in><a href="https://wa.me/${whatsapp}" target="_blank" rel="noopener">Forgot password?</a></p>
           <p class="auth-error" role="alert" data-error></p>
-          <button class="auth-submit" data-submit data-dust="cta"></button>
+          <button class="auth-submit" data-submit></button>
         </form>
 
         <div class="or">or</div>
@@ -164,5 +180,5 @@ export function login(root) {
     }).catch(() => toast('Google sign-in could not load. Use your mobile number instead.', true));
   }
 
-  return startPageDust($('.auth-stage'), { rich: 2.1 });
+  return sparkle($('.auth-stage'));
 }
