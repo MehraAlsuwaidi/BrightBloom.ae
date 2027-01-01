@@ -1086,6 +1086,10 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
   .auth-stage { padding-inline: 22px; }
   .auth-card { width: 370px; padding: 22px; }
 }
+/* Where the fairy dust gathers: around the door and the sisters. */
+.auth-glow { position: absolute; z-index: -1; top: 12%; right: 8%; width: 34%; height: 70%; pointer-events: none; }
+.auth-glow.is-sides { top: 20%; right: 22%; width: 26%; }
+@media (max-width: 899px) { .auth-glow, .auth-glow.is-sides { top: 4%; right: 8%; width: 84%; height: 30svh; } }
 /* Narrow screens: the artwork fills the background, sisters in view, and the glass card floats over it. */
 @media (max-width: 899px) {
   .auth-stage { justify-items: center; align-content: start; min-height: 100svh; padding: 40svh 12px 80px; }

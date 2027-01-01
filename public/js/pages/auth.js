@@ -1,5 +1,6 @@
 // Sign in and create account: Google, or a mobile number with a password.
 import { html, state, user, api, busy, toast, go, refreshSite } from '../core.js';
+import { startPageDust } from '../fairydust.js';
 
 const loadGoogle = () => new Promise((resolve, reject) => {
   if (window.google?.accounts) return resolve();
@@ -31,36 +32,38 @@ export function login(root) {
 
   root.innerHTML = String(html`
     <section class="auth-stage">
-      <div class="auth-card">
-        <h1 data-title></h1>
-        <p class="auth-lead" data-lead></p>
+      <span class="auth-glow" aria-hidden="true" data-dust="emblem"></span>
+      <span class="auth-glow is-sides" aria-hidden="true" data-dust="frame"></span>
+      <div class="auth-card" data-dust="frame">
+        <h1 data-title data-clear></h1>
+        <p class="auth-lead" data-lead data-clear></p>
         <form class="auth-form" data-form novalidate>
-          <label data-up>Full name<input name="name" autocomplete="name" maxlength="80" placeholder="Enter your full name"></label>
-          <div class="auth-field"><label for="auth-phone">Mobile number</label>
+          <label data-up data-clear>Full name<input name="name" autocomplete="name" maxlength="80" placeholder="Enter your full name"></label>
+          <div class="auth-field" data-clear><label for="auth-phone">Mobile number</label>
             <div class="auth-phone" dir="ltr">
               <select name="code" aria-label="Country code">${CODES.map((code) => html`<option value="${code}">+${code}</option>`)}</select>
               <input id="auth-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="50 123 4567">
             </div></div>
-          <div class="auth-field"><label for="auth-password">Password</label>
+          <div class="auth-field" data-clear><label for="auth-password">Password</label>
             <div class="auth-pass"><input id="auth-password" name="password" type="password" maxlength="128">
               <button type="button" data-eye aria-pressed="false" aria-label="Show password">${eye}</button></div>
             <small data-up>At least 8 characters.</small></div>
-          <label class="auth-agree" data-up><input type="checkbox" name="accept"><span>I agree to the <a href="/privacy" target="_blank">Privacy Policy</a></span></label>
+          <label class="auth-agree" data-up data-clear><input type="checkbox" name="accept"><span>I agree to the <a href="/privacy" target="_blank">Privacy Policy</a></span></label>
           <p class="auth-forgot" data-in><a href="https://wa.me/${whatsapp}" target="_blank" rel="noopener">Forgot password?</a></p>
           <p class="auth-error" role="alert" data-error></p>
-          <button class="auth-submit" data-submit></button>
+          <button class="auth-submit" data-submit data-dust="cta"></button>
         </form>
 
         <div class="or">or</div>
-        ${googleClientId && html`<div data-google class="google"></div>`}
+        ${googleClientId && html`<div data-google class="google" data-clear></div>`}
         ${!googleClientId && demo && html`
-          <form data-demo-google class="auth-form">
+          <form data-demo-google class="auth-form" data-clear>
             <label>Gmail address (demo)<input name="email" type="email" required placeholder="you@gmail.com"></label>
             <button class="auth-alt">Continue with Google (demo)</button>
           </form>`}
         ${!googleClientId && !demo && html`<p class="hint">Google sign-in is not set up yet.</p>`}
 
-        <p class="auth-switch"><span data-ask></span> <button type="button" class="link" data-switch></button></p>
+        <p class="auth-switch" data-clear><span data-ask></span> <button type="button" class="link" data-switch></button></p>
       </div>
     </section>`);
 
@@ -160,4 +163,6 @@ export function login(root) {
       }
     }).catch(() => toast('Google sign-in could not load. Use your mobile number instead.', true));
   }
+
+  return startPageDust($('.auth-stage'), { rich: 2.1 });
 }
