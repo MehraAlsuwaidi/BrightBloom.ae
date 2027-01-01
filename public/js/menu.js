@@ -9,6 +9,7 @@ export const ICONS = {
   globe: icon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18'),
   dashboard: icon('M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z'),
   orders: icon('M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2'),
+  mine: icon('M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6'),
   downloads: icon('M12 4v11m-5-5 5 5 5-5M5 20h14'),
   settings: icon('M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4'),
   works: icon('M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4'),
@@ -23,7 +24,7 @@ const CUSTOMER = [['/orders', 'My orders', 'orders'], ['/downloads', 'My downloa
 const ADMIN = [
   ['/admin', 'Dashboard', 'dashboard'], ['/admin/orders', 'Orders', 'orders'], 
   ['/admin/works', 'Portfolio', 'works'], ['/admin/products', 'Products', 'products'], ['/admin/faqs', 'FAQs', 'faqs'],
-  ['/admin/users', 'Accounts', 'users'], ['/admin/settings', 'Settings', 'settings'], ['/account', 'Manage account', 'person'],
+  ['/admin/users', 'Accounts', 'users'], ['/admin/settings', 'Settings', 'settings'], ['/orders', 'My orders', 'mine'], ['/account', 'Manage account', 'person'],
 ];
 const GUEST = [['/login', 'Sign in', 'signin'], ['/login?new=1', 'Create account', 'person']];
 
