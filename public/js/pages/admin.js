@@ -218,7 +218,8 @@ async function usersTab(body) {
           <td>${u.name || 'No name yet'}</td><td>${u.email || u.phone}</td><td>${when(u.created_at)}</td><td>${u.orders}</td>
           ${u.id === user().id ? html`<td>Admin (you)</td><td>Active</td>` : html`
             <td><select data-role aria-label="Role"><option value="customer" ${u.role === 'customer' ? 'selected' : ''}>Customer</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option></select></td>
-            <td><button class="btn small ${u.blocked ? 'light' : 'danger'}" data-block="${!u.blocked}">${u.blocked ? 'Unblock' : 'Block'}</button></td>`}
+            <td><button class="btn small ${u.blocked ? 'light' : 'danger'}" data-block="${!u.blocked}">${u.blocked ? 'Unblock' : 'Block'}</button>
+              ${u.can_reset ? html`<button class="btn small light" data-reset>New password</button>` : ''}</td>`}
         </tr>`)}</tbody>
     </table></div>`);
   body.querySelector('[type=search]').addEventListener('input', (e) => {
@@ -233,6 +234,13 @@ async function usersTab(body) {
   body.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', () => {
     if (s.value === 'admin' && !confirm(t('Give this person full admin access?'))) return reload();
     patch(s, { role: s.value });
+  }));
+  body.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => {
+    if (!confirm(t('Give this account a new temporary password?'))) return;
+    busy(b, async () => {
+      const { password } = await api(`/admin/users/${b.closest('tr').dataset.id}/password`, { method: 'POST' });
+      prompt(t('Send this temporary password to the customer. It is shown only once.'), password);
+    });
   }));
   body.querySelectorAll('[data-block]').forEach((b) => b.addEventListener('click', () => patch(b, { blocked: b.dataset.block === 'true' })));
 }

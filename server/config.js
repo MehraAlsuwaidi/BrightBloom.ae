@@ -44,9 +44,6 @@ export function loadConfig(overrides = {}) {
     // Accepts the code alone or the whole <meta> tag copied from Search Console.
     siteVerification: verificationCode(env.GOOGLE_SITE_VERIFICATION),
     contactEmail: /^[^@\s<>"']+@[^@\s<>"']+$/.test(env.CONTACT_EMAIL || '') ? env.CONTACT_EMAIL : '',
-    twilio: env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SID
-      ? { sid: env.TWILIO_ACCOUNT_SID, token: env.TWILIO_AUTH_TOKEN, service: env.TWILIO_VERIFY_SID }
-      : null,
     ziinaKey: env.ZIINA_API_KEY || '',
     ziinaTest: env.ZIINA_TEST_MODE === 'true',
     ...overrides,

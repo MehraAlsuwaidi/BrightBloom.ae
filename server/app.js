@@ -2,7 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { openDb, DEFAULT_SETTINGS } from './db.js';
-import { createAuth, normalisePhone } from './auth.js';
+import { createAuth, normalisePhone, checkPassword, hashPassword, passwordMatches } from './auth.js';
 import { HttpError } from './http.js';
 import { createZiina } from './ziina.js';
 import { createOrders, STATUSES, OCCASIONS } from './orders.js';
@@ -88,7 +88,9 @@ export function createApp(config) {
     next();
   };
 
-  const publicUser = (u) => u && { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role };
+  const publicUser = (u) => u && {
+    id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, hasPassword: Boolean(u.password_hash),
+  };
 
   api.get('/site', async (req, res) => {
     const [{ prices, whatsapp, instagram }, slides, works, products, faqs] = await Promise.all([
@@ -102,7 +104,6 @@ export function createApp(config) {
       user: publicUser(req.user),
       prices, whatsapp, instagram, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
       googleClientId: config.googleClientId,
-      phoneLogin: Boolean(config.twilio || config.demo),
       demo: config.demo,
       slides, works, products, faqs,
     });
@@ -121,34 +122,51 @@ export function createApp(config) {
     res.json({ user: publicUser(await auth.signIn(res, { email, name: String(req.body.name || '').slice(0, 80) })) });
   });
 
-  // Per-address cap, so one visitor cannot message many numbers. Kept in the database
-  // because Vercel may run several copies of the server.
-  async function countCodeRequest(ip) {
-    const key = `code:${ip}`;
-    const hourAgo = Date.now() - 3_600_000;
+  // Caps on guessing and on making accounts. Kept in the database because Vercel may run
+  // several copies of the server.
+  async function limit(key, most, minutes) {
+    const since = Date.now() - minutes * 60_000;
     await db.run(`INSERT INTO rate (key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET
       count = CASE WHEN window_start < ? THEN 1 ELSE count + 1 END,
       window_start = CASE WHEN window_start < ? THEN excluded.window_start ELSE window_start END`,
-      key, Date.now(), hourAgo, hourAgo);
+      key, Date.now(), since, since);
     const { count } = await db.get('SELECT count FROM rate WHERE key = ?', key);
-    if (count > 10) throw new HttpError(429, 'Too many codes requested. Try again later.');
+    if (count > most) throw new HttpError(429, 'Too many tries. Wait a while and try again.');
   }
 
-  api.post('/auth/otp/send', async (req, res) => {
+  api.post('/auth/register', async (req, res) => {
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    if (!name) throw new HttpError(400, 'Enter your name.');
     const phone = normalisePhone(req.body.phone);
-    await countCodeRequest(req.ip);
-    res.json({ phone, ...(await auth.sendCode(phone)) });
+    checkPassword(req.body.password);
+    if (req.body.accept !== true) throw new HttpError(400, 'Please agree to the Privacy Policy.');
+    await limit(`signup:${req.ip}`, 20, 60);
+    res.json({ user: publicUser(await auth.register(res, { phone, name, password: req.body.password })) });
   });
 
-  api.post('/auth/otp/verify', async (req, res) => {
+  api.post('/auth/login', async (req, res) => {
     const phone = normalisePhone(req.body.phone);
-    await auth.checkCode(phone, req.body.code);
-    const name = String(req.body.name || '').trim().slice(0, 80);
-    res.json({ user: publicUser(await auth.signIn(res, { phone, name })) });
+    await limit(`login-ip:${req.ip}`, 60, 15);
+    await limit(`login:${phone}`, 8, 15);
+    const user = await auth.logIn(res, { phone, password: req.body.password });
+    await db.run('DELETE FROM rate WHERE key = ?', `login:${phone}`);
+    res.json({ user: publicUser(user) });
   });
 
   api.post('/auth/signout', async (req, res) => {
     await auth.signOut(req, res);
+    res.json({ ok: true });
+  });
+
+  api.post('/me/password', signedIn, async (req, res) => {
+    await limit(`password:${req.user.id}`, 8, 15);
+    if (!await passwordMatches(req.body.current, req.user.password_hash)) {
+      throw new HttpError(400, 'Your current password is not right.');
+    }
+    await db.update('users', req.user.id, { password_hash: await hashPassword(req.body.password) });
+    // Signs out everywhere else, then keeps this browser signed in.
+    await db.run('DELETE FROM sessions WHERE user_id = ?', req.user.id);
+    await auth.logIn(res, { phone: req.user.phone, password: req.body.password });
     res.json({ ok: true });
   });
 

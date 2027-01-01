@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { HttpError } from './http.js';
 
 const DAY = 86_400_000;
@@ -22,6 +23,28 @@ export function normalisePhone(input) {
   return phone;
 }
 
+const scrypt = promisify(crypto.scrypt);
+
+export function checkPassword(password) {
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    throw new HttpError(400, 'Use a password of at least 8 characters.');
+  }
+  return password;
+}
+
+export async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  return `${salt.toString('base64url')}.${(await scrypt(checkPassword(password), salt, 32)).toString('base64url')}`;
+}
+
+export async function passwordMatches(password, stored) {
+  // An unknown number costs the same work as a wrong password.
+  const [salt, hash] = (stored || 'AAAAAAAAAAAAAAAAAAAAAA.AAAA').split('.');
+  const given = await scrypt(String(password || '').slice(0, 128), Buffer.from(salt, 'base64url'), 32);
+  const want = Buffer.from(hash, 'base64url');
+  return Boolean(stored) && want.length === given.length && crypto.timingSafeEqual(want, given);
+}
+
 export function createAuth(db, config) {
   const readCookie = (req) => (req.headers.cookie || '')
     .split(';').map((c) => c.trim().split('='))
@@ -37,34 +60,60 @@ export function createAuth(db, config) {
       WHERE s.token_hash = ? AND s.expires > ? AND u.blocked = 0`, sha(token), Date.now()) || null;
   }
 
-  /** Find or create the account for a verified email or phone, then start a session. */
-  async function signIn(res, { email = null, phone = null, name = '' }) {
-    const column = email ? 'email' : 'phone';
-    const value = email || phone;
-    const created = await db.run(`INSERT OR IGNORE INTO users (${column}, name, created_at) VALUES (?, ?, ?)`,
-      value, name, new Date().toISOString());
-    const user = await db.get(`SELECT * FROM users WHERE ${column} = ?`, value);
-    if (created) {
-      await db.insert('notifications', {
-        user_id: user.id, title: 'Welcome to BrightBloom', body: 'Your account is ready.',
-        link: '/order', created_at: new Date().toISOString(),
-      });
-    }
+  async function startSession(res, user) {
     if (user.blocked) throw new HttpError(403, 'This account is blocked. Contact us on WhatsApp.');
-    const admins = email ? config.adminEmails : config.adminPhones.map(normalisePhone);
-    if (admins.includes(value) && user.role !== 'admin') {
-      await db.update('users', user.id, { role: 'admin' });
-      user.role = 'admin';
-    }
-    if (!user.name && name) {
-      await db.update('users', user.id, { name });
-      user.name = name;
-    }
     const token = crypto.randomBytes(32).toString('hex');
     await db.run('DELETE FROM sessions WHERE expires < ?', Date.now());
     await db.insert('sessions', { token_hash: sha(token), user_id: user.id, expires: Date.now() + SESSION_DAYS * DAY });
     res.setHeader('Set-Cookie', cookie(token, SESSION_DAYS * 86_400));
     return user;
+  }
+
+  const welcome = (userId) => db.insert('notifications', {
+    user_id: userId, title: 'Welcome to BrightBloom', body: 'Your account is ready.',
+    link: '/order', created_at: new Date().toISOString(),
+  });
+
+  async function makeAdmin(user) {
+    if (user.role === 'admin') return;
+    await db.update('users', user.id, { role: 'admin' });
+    user.role = 'admin';
+  }
+
+  /** Find or create the account for an email Google has verified, then start a session. */
+  async function signIn(res, { email, name = '' }) {
+    const created = await db.run('INSERT OR IGNORE INTO users (email, name, created_at) VALUES (?, ?, ?)',
+      email, name, new Date().toISOString());
+    const user = await db.get('SELECT * FROM users WHERE email = ?', email);
+    if (created) await welcome(user.id);
+    if (config.adminEmails.includes(email)) await makeAdmin(user);
+    if (!user.name && name) {
+      await db.update('users', user.id, { name });
+      user.name = name;
+    }
+    return startSession(res, user);
+  }
+
+  // ---------- Mobile number and password ----------
+  // Nothing proves who owns a number, so it never grants the admin view on a live site and never
+  // takes over an account that already exists.
+  async function register(res, { phone, name, password }) {
+    const hash = await hashPassword(password);
+    const created = await db.run('INSERT OR IGNORE INTO users (phone, name, password_hash, created_at) VALUES (?, ?, ?, ?)',
+      phone, name, hash, new Date().toISOString());
+    if (!created) throw new HttpError(409, 'That number already has an account. Sign in, or message us on WhatsApp.');
+    const user = await db.get('SELECT * FROM users WHERE phone = ?', phone);
+    await welcome(user.id);
+    if (config.demo && config.adminPhones.map(normalisePhone).includes(phone)) await makeAdmin(user);
+    return startSession(res, user);
+  }
+
+  async function logIn(res, { phone, password }) {
+    const user = await db.get('SELECT * FROM users WHERE phone = ?', phone);
+    if (!await passwordMatches(password, user?.password_hash)) {
+      throw new HttpError(401, 'The number or password is not right.');
+    }
+    return startSession(res, user);
   }
 
   async function signOut(req, res) {
@@ -105,58 +154,5 @@ export function createAuth(db, config) {
     return { email: claims.email.toLowerCase(), name: claims.name || '' };
   }
 
-  // ---------- Phone and one-time code ----------
-  async function twilio(path, form) {
-    const { sid, token, service } = config.twilio;
-    const response = await fetch(`https://verify.twilio.com/v2/Services/${service}/${path}`, {
-      method: 'POST',
-      headers: { authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` },
-      body: new URLSearchParams(form),
-    });
-    return { ok: response.ok, data: await response.json().catch(() => ({})) };
-  }
-
-  async function sendCode(phone) {
-    if (!config.twilio && !config.demo) throw new HttpError(503, 'Phone sign-in is not set up yet.');
-    const now = Date.now();
-    const row = await db.get('SELECT * FROM otps WHERE phone = ?', phone);
-    if (row && now - row.sent_at < 30_000) throw new HttpError(429, 'Wait 30 seconds before asking for a new code.');
-    const fresh = !row || now - row.window_start > 3_600_000;
-    if (!fresh && row.sends >= 5) throw new HttpError(429, 'Too many codes requested. Try again in an hour.');
-
-    let code = null;
-    if (config.twilio) {
-      const { ok } = await twilio('Verifications', { To: phone, Channel: 'sms' });
-      if (!ok) throw new HttpError(502, 'We could not send the code. Check the number and try again.');
-    } else {
-      code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-    }
-    await db.run(`INSERT INTO otps (phone, code_hash, expires, attempts, sent_at, window_start, sends)
-      VALUES (?, ?, ?, 0, ?, ?, ?) ON CONFLICT(phone) DO UPDATE SET code_hash = excluded.code_hash,
-      expires = excluded.expires, attempts = 0, sent_at = excluded.sent_at,
-      window_start = excluded.window_start, sends = excluded.sends`,
-      phone, code && sha(code), now + 600_000, now, fresh ? now : row.window_start, fresh ? 1 : row.sends + 1);
-    // The code is only ever returned to the browser in demo mode.
-    return config.twilio ? {} : { demoCode: code };
-  }
-
-  async function checkCode(phone, code) {
-    const row = await db.get('SELECT * FROM otps WHERE phone = ?', phone);
-    if (!row || row.expires < Date.now()) throw new HttpError(400, 'That code has expired. Ask for a new one.');
-    // Counted in one statement, so guesses sent at the same moment cannot slip past the limit.
-    if (!await db.run('UPDATE otps SET attempts = attempts + 1 WHERE phone = ? AND attempts < 5', phone)) {
-      throw new HttpError(429, 'Too many wrong tries. Ask for a new code.');
-    }
-    let ok;
-    if (config.twilio) {
-      const result = await twilio('VerificationCheck', { To: phone, Code: String(code) });
-      ok = result.ok && result.data.status === 'approved';
-    } else {
-      ok = config.demo && row.code_hash === sha(String(code));
-    }
-    if (!ok) throw new HttpError(400, 'That code is not right. Check the message and try again.');
-    await db.run('UPDATE otps SET expires = 0 WHERE phone = ?', phone);
-  }
-
-  return { currentUser, signIn, signOut, googleIdentity, sendCode, checkCode };
+  return { currentUser, signIn, register, logIn, signOut, googleIdentity };
 }

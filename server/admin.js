@@ -1,5 +1,6 @@
 import express from 'express';
-import { normalisePhone } from './auth.js';
+import crypto from 'node:crypto';
+import { normalisePhone, hashPassword } from './auth.js';
 import { HttpError } from './http.js';
 import { DEFAULT_PRICES } from '../public/js/pricing.js';
 
@@ -56,6 +57,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
   router.get('/users', async (req, res) => {
     res.json({
       users: await db.all(`SELECT u.id, u.name, u.email, u.phone, u.role, u.blocked, u.created_at,
+        u.phone IS NOT NULL AS can_reset,
         (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orders FROM users u ORDER BY u.id DESC`),
     });
   });
@@ -70,6 +72,19 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     await db.update('users', id, changes);
     if (changes.blocked) await db.run('DELETE FROM sessions WHERE user_id = ?', id);
     res.json({ ok: true });
+  });
+
+  // There is no SMS or email to reset a password with, so an admin gives a temporary one.
+  router.post('/users/:id/password', async (req, res) => {
+    const id = Number(req.params.id) || 0;
+    const account = await db.get('SELECT phone FROM users WHERE id = ?', id);
+    if (!account?.phone) throw new HttpError(404, 'That account does not sign in with a password.');
+    if (id === req.user.id) throw new HttpError(400, 'Change your own password under Manage account.');
+    const password = crypto.randomBytes(9).toString('base64url');
+    await db.update('users', id, { password_hash: await hashPassword(password) });
+    await db.run('DELETE FROM sessions WHERE user_id = ?', id);
+    await db.run('DELETE FROM rate WHERE key = ?', `login:${account.phone}`);
+    res.json({ password });
   });
 
   router.post('/notify', async (req, res) => {

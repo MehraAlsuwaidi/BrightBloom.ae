@@ -14,8 +14,8 @@ npm install
 ADMIN_PHONES=+971500000001 npm run demo
 ```
 
-Open http://localhost:3000. In demo mode the SMS code is shown on screen, Google sign-in
-accepts any email and payments are simulated. Sign in with `050 000 0001` to see the admin view.
+Open http://localhost:3000. In demo mode Google sign-in
+accepts any email and payments are simulated. Create an account with `050 000 0001` to see the admin view.
 Demo mode lets anyone sign in as anyone, so never use it on a public address.
 
 ## Deploy on Vercel
@@ -32,11 +32,13 @@ In your Vercel project:
 3. **Storage → Blob**: create a second, **private** store (paid downloads and customer photos).
    When connecting it, set the variable prefix to `PRIVATE_BLOB`, so the names are
    `PRIVATE_BLOB_READ_WRITE_TOKEN` or `PRIVATE_BLOB_STORE_ID`.
-4. **Settings → Environment Variables**: add `ADMIN_EMAILS`, the Google, Twilio and Ziina values
+4. **Settings → Environment Variables**: add `ADMIN_EMAILS`, the Google and Ziina values
    from `.env.example`, and keep `ZIINA_TEST_MODE=true` for now.
 5. **Deployments → Redeploy**, so the new variables are picked up.
 
-Nobody can sign in, including you, until Google or Twilio is filled in.
+Customers can sign up with a mobile number and password straight away. No SMS or email service is
+needed, so a number is not verified, and a forgotten password is replaced in **Admin → Accounts**. The admin view needs Google:
+sign in with an address listed in `ADMIN_EMAILS`.
 
 ## After the first deploy
 

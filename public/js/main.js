@@ -2,7 +2,8 @@ import { html, state, user, api, refreshSite, when, reducedMotion, go } from './
 import { home, work, faq, contactPage } from './pages/home.js';
 import { services } from './pages/services.js';
 import { order, buy } from './pages/order.js';
-import { login, myOrders, notifications, paymentReturn, demoPay, signOut, downloads, manageAccount } from './pages/account.js';
+import { myOrders, notifications, paymentReturn, demoPay, signOut, downloads, manageAccount } from './pages/account.js';
+import { login } from './pages/auth.js';
 import { admin } from './pages/admin.js';
 import { animatePage } from './motion.js';
 import { attachBubble } from './bubble.js';

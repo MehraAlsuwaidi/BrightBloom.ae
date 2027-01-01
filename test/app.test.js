@@ -15,7 +15,7 @@ let server, base, db;
 
 const testConfig = (dir) => ({
   dataDir: dir, vercel: false, databaseUrl: '', publicStore: null, privateStore: null,
-  demo: true, production: false, publicUrl: '', ziinaKey: '', twilio: null,
+  demo: true, production: false, publicUrl: '', ziinaKey: '',
   googleClientId: '', adminPhones: ['+971500000001'], adminEmails: [],
 });
 
@@ -59,9 +59,10 @@ async function upload(call, purpose, type, content, name) {
 
 async function phoneUser(phone, name) {
   const call = client();
-  const sent = await call('/api/auth/otp/send', { method: 'POST', body: { phone } });
-  const verified = await call('/api/auth/otp/verify', { method: 'POST', body: { phone, code: sent.data.demoCode, name } });
-  assert.equal(verified.status, 200);
+  const body = { phone, name, password: 'test-password', accept: true };
+  let made = await call('/api/auth/register', { method: 'POST', body });
+  if (made.status === 409) made = await call('/api/auth/login', { method: 'POST', body });
+  assert.equal(made.status, 200, made.data.error);
   return call;
 }
 
@@ -138,7 +139,6 @@ test('an order goes from request to approval, payment and download', async () =>
 });
 
 test('a paid ready-made design is delivered straight away', async () => {
-  await db.run('DELETE FROM otps');
   const admin = await phoneUser('+971500000001', 'Owner');
   const mediaKey = await upload(admin, 'media', 'image/png', 'preview', 'preview.png');
   const deliveryKey = await upload(admin, 'delivery', 'application/zip', 'secret design', 'pack.zip');
@@ -156,18 +156,38 @@ test('a paid ready-made design is delivered straight away', async () => {
   assert.equal((await buyer(`/api/files/${order.deliveries[0].id}`)).data, 'secret design');
 });
 
-test('requests from other sites and wrong codes are refused', async () => {
+test('requests from other sites and wrong passwords are refused', async () => {
   const call = client();
-  assert.equal((await call('/api/auth/otp/send', { method: 'POST', body: { phone: '0529990000' }, headers: { 'x-bb': '' } })).status, 403);
-  await call('/api/auth/otp/send', { method: 'POST', body: { phone: '0529990000' } });
-  for (let i = 0; i < 5; i++) {
-    assert.equal((await call('/api/auth/otp/verify', { method: 'POST', body: { phone: '0529990000', code: 'nope' } })).status, 400);
-  }
-  assert.equal((await call('/api/auth/otp/verify', { method: 'POST', body: { phone: '0529990000', code: 'nope' } })).status, 429);
+  const body = { phone: '0529990000', name: 'Guess', password: 'right-password', accept: true };
+  const post = (url, more, headers) => call(url, { method: 'POST', body: { ...body, ...more }, headers });
+  assert.equal((await post('/api/auth/register', {}, { 'x-bb': '' })).status, 403);
+  assert.equal((await post('/api/auth/register', { password: 'short' })).status, 400);
+  assert.equal((await post('/api/auth/register', { accept: false })).status, 400);
+  assert.equal((await post('/api/auth/register', {})).status, 200);
+  assert.doesNotMatch(String((await db.get("SELECT password_hash FROM users WHERE phone = '+971529990000'")).password_hash), /right-password/);
+  // A second sign-up cannot take the account over.
+  assert.equal((await post('/api/auth/register', { password: 'someone-elses' })).status, 409);
+  assert.equal((await post('/api/auth/login', {})).status, 200);
+  for (let i = 0; i < 8; i++) assert.equal((await post('/api/auth/login', { password: 'wrong-password' })).status, 401);
+  assert.equal((await post('/api/auth/login', {})).status, 429);
+});
+
+test('a password can be changed, and an admin can replace a forgotten one', async () => {
+  const customer = await phoneUser('0524445555', 'Forgetful');
+  const admin = await phoneUser('0500000001', 'Owner');
+  assert.equal((await customer('/api/me/password', { method: 'POST', body: { current: 'wrong', password: 'brand-new-pass' } })).status, 400);
+  assert.equal((await customer('/api/me/password', { method: 'POST', body: { current: 'test-password', password: 'brand-new-pass' } })).status, 200);
+  assert.equal((await customer('/api/orders')).status, 200);
+  const { id } = await db.get("SELECT id FROM users WHERE phone = '+971524445555'");
+  assert.equal((await customer(`/api/admin/users/${id}/password`, { method: 'POST' })).status, 403);
+  const reset = await admin(`/api/admin/users/${id}/password`, { method: 'POST' });
+  assert.equal(reset.status, 200, reset.data.error);
+  assert.equal((await customer('/api/orders')).status, 401);
+  const again = await client()('/api/auth/login', { method: 'POST', body: { phone: '0524445555', password: reset.data.password } });
+  assert.equal(again.status, 200);
 });
 
 test('only admins upload public or delivery files, and size limits hold', async () => {
-  await db.run('DELETE FROM otps');
   const customer = await phoneUser('0521230000', 'Someone');
   const ask = (purpose, type, size) => customer('/api/uploads', { method: 'POST', body: { purpose, type, size, name: 'x' } });
   assert.equal((await ask('media', 'image/png', 5)).status, 403);

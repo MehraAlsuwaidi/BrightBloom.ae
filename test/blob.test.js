@@ -42,7 +42,7 @@ test('uploads and private downloads go through Blob', async (t) => {
   process.env.VERCEL_BLOB_API_URL = await listen(fakeBlob);
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-blob-'));
   const app = createApp(loadConfig({
-    dataDir, vercel: false, databaseUrl: '', demo: true, production: false, publicUrl: '', ziinaKey: '', twilio: null,
+    dataDir, vercel: false, databaseUrl: '', demo: true, production: false, publicUrl: '', ziinaKey: '',
     publicStore: { token: 'vercel_blob_rw_publicstore_x' }, privateStore: { token: 'vercel_blob_rw_privatestore_x' },
     adminPhones: ['+971500000001'], adminEmails: [],
   }));
@@ -62,8 +62,7 @@ test('uploads and private downloads go through Blob', async (t) => {
     cookie = response.headers.get('set-cookie')?.split(';')[0] || cookie;
     return { status: response.status, location: response.headers.get('location'), data: await response.json().catch(() => null) };
   };
-  const sent = await call('/api/auth/otp/send', { method: 'POST', body: { phone: '0500000001' } });
-  await call('/api/auth/otp/verify', { method: 'POST', body: { phone: '0500000001', code: sent.data.demoCode } });
+  await call('/api/auth/register', { method: 'POST', body: { phone: '0500000001', name: 'Owner', password: 'test-password', accept: true } });
 
   const upload = async (purpose, type, content, name) => {
     const { data } = await call('/api/uploads', { method: 'POST', body: { purpose, type, name, size: content.length } });

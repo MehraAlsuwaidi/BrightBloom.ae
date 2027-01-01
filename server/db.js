@@ -12,9 +12,6 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL DEFAULT 'customer', blocked INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS otps (
-  phone TEXT PRIMARY KEY, code_hash TEXT, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
-  sent_at INTEGER NOT NULL, window_start INTEGER NOT NULL, sends INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS uploads (
   key TEXT PRIMARY KEY, user_id INTEGER NOT NULL, purpose TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL,
   used INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
@@ -51,7 +48,8 @@ CREATE TABLE IF NOT EXISTS notifications (
 `;
 
 // Columns added after sites were already running. "CREATE TABLE IF NOT EXISTS" leaves old tables as they are.
-const ADDED = [['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
+const ADDED = [
+  ['users', 'password_hash', 'TEXT'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
 async function addColumns(client) {
   for (const [table, column, type] of ADDED) {
