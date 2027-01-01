@@ -204,7 +204,7 @@ export const PHRASES = {
   'Custom logo sample': 'نموذج الشعار المخصص',
   'Logo sample': 'نموذج الشعار',
 
-  'Additional charges': 'رسوم إضافية',
+  'Additional charges': 'رسوم إضافية', 'Included with your order': 'مشمول مع طلبك',
   // The Designs page
   'Designs': 'التصاميم',
   'Customized Designs': 'تصاميم مخصصة',

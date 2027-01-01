@@ -15,6 +15,9 @@ const DRAFT = 'bb_draft';
 const loadDraft = () => JSON.parse(sessionStorage.getItem(DRAFT) || '{}');
 const saveDraft = (values) => sessionStorage.setItem(DRAFT, JSON.stringify({ ...loadDraft(), ...values }));
 /** Carry a choice made elsewhere to the order form, keeping any details already typed. */
+/** The reassurance under the total. */
+const payNote = html`<p class="osum-note"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 14.500v2"/></svg><span>No payment is required until your request is approved.</span></p>`;
+
 export const chooseService = (choice) => saveDraft({ ...choice, step: 1 });
 
 const STEPS = ['Choose package', 'Personalise', 'Review & submit'];
@@ -215,7 +218,7 @@ export function order(root) {
             <div class="osum-total"><span>Estimated total</span><output data-total></output></div>
             <p class="sr-only" aria-live="polite" data-said></p>
             <button type="button" class="orb how-cta osum-cta" data-next data-dust="cta"></button>
-            <p class="osum-note">No payment is required until your request is approved.</p>
+            ${payNote}
           </aside>
         </div>
       </form>
@@ -231,7 +234,7 @@ export function order(root) {
   const bar = document.createElement('div');
   bar.id = 'orderbar';
   bar.innerHTML = String(html`
-    <div class="bar-sheet" id="bar-sheet" hidden><ul data-lines></ul></div>
+    <div class="bar-sheet" id="bar-sheet" hidden><ul data-lines></ul>${payNote}</div>
     <div class="bar-row">
       <button type="button" class="bar-total" aria-expanded="false" aria-controls="bar-sheet">
         <small>Estimated total</small><output data-total></output><span class="bar-more">View summary</span>
@@ -295,10 +298,13 @@ export function order(root) {
     }
     if (isExpress(d.neededBy)) extras.push(['Express delivery', aed(prices.express)]);
     const row = ([label, amount]) => html`<li class="inv-row"><span>${label}</span><b>${amount}</b></li>`;
+    const free = included.filter(Boolean);
+    // Everything that costs money, then a divider, then what comes with it.
     return html`
       ${priced.map(row)}
-      ${included.filter(Boolean).map((label) => html`<li class="inv-inc"><span>${label}</span><b>Included</b></li>`)}
       ${extras.length > 0 && html`<li class="inv-head">Additional charges</li>${extras.map(row)}`}
+      ${free.length > 0 && html`<li class="inv-split" aria-hidden="true"></li><li class="inv-head">Included with your order</li>
+        ${free.map((label) => html`<li class="inv-inc"><span>${label}</span><b>Included</b></li>`)}`}
       ${!priced.length && !extras.length && html`<li class="inv-row"><span>Choose at least one service.</span></li>`}`;
   };
 
