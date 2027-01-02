@@ -86,7 +86,12 @@ export function createAuth(db, config) {
       email, name, new Date().toISOString());
     const user = await db.get('SELECT * FROM users WHERE email = ?', email);
     if (created) await welcome(user.id);
-    if (config.adminEmails.includes(email)) await makeAdmin(user);
+    // The addresses named in the settings always have full access, whatever was chosen in the app.
+    if (config.adminEmails.includes(email)) {
+      await makeAdmin(user);
+      if (user.staff_role) await db.update('users', user.id, { staff_role: '' });
+      user.staff_role = '';
+    }
     if (!user.name && name) {
       await db.update('users', user.id, { name });
       user.name = name;

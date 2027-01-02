@@ -35,8 +35,11 @@ function holdSticky() {
 }
 
 /** Call once, before any other ScrollTrigger is created. */
+let media = null;
 export function startSmoothScroll() {
-  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+  if (media) return;
+  media = gsap.matchMedia();
+  media.add('(prefers-reduced-motion: no-preference)', () => {
     document.documentElement.classList.add('smooth');
     smoother = ScrollSmoother.create({
       wrapper: '#smooth-wrapper',
@@ -58,6 +61,12 @@ export function startSmoothScroll() {
       document.documentElement.classList.remove('smooth');
     };
   });
+}
+
+/** The admin workspace scrolls like any other tool, so the gliding is taken away there. */
+export function stopSmoothScroll() {
+  media?.revert();
+  media = null;
 }
 
 /** Jump to the top, for a new page. */

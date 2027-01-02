@@ -4,7 +4,7 @@ import { services } from './pages/services.js';
 import { order, buy } from './pages/order.js';
 import { myOrders, notifications, paymentReturn, demoPay, signOut, downloads, manageAccount } from './pages/account.js';
 import { login } from './pages/auth.js';
-import { admin } from './pages/admin.js';
+import { admin, leaveAdmin } from './pages/admin.js';
 import { animatePage } from './motion.js';
 import { attachBubble } from './bubble.js';
 import { accountMenu, ICONS } from './menu.js';
@@ -112,6 +112,7 @@ async function route() {
   const [pattern, page] = ROUTES.find(([re]) => re.test(path)) || [];
   cleanup?.();
   cleanup = null;
+  if (page !== admin) leaveAdmin();
   // A fresh element per page, so a slow page cannot draw over a newer one.
   const view = document.createElement('div');
   view.className = 'view';

@@ -60,7 +60,7 @@ database and files are kept in `DATA_DIR`: back it up.
 ## How orders work
 
 `Pending approval` → `Approved` (customer pays 50% to confirm, or 100% for express delivery) → `Completed` (customer pays the rest, then downloads), or `On hold` at any point. Ready-made designs are paid in full when bought.
-A download unlocks only when the order is paid. For cash or bank transfer, use **Mark as paid**.
+A download unlocks only when the order is paid. For cash or bank transfer, use **Mark AED … as received**. Staff roles are set under **Admin → Accounts & Permissions**; addresses in `ADMIN_EMAILS` are always Super Admin.
 Ready-made designs skip approval.
 
 A person who signs in with Gmail and later with their phone gets two separate accounts.

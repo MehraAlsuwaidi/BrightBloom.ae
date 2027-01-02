@@ -2,9 +2,13 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { normalisePhone, hashPassword } from './auth.js';
 import { HttpError } from './http.js';
+import { can, staffRole, STAFF_ROLES } from './permissions.js';
+import { overview } from './overview.js';
 import { DEFAULT_PRICES } from '../public/js/pricing.js';
 
 // What the admin can edit in each content list.
+const STATUSES = { pending: 'Pending approval', approved: 'Approved', on_hold: 'On hold', completed: 'Completed' };
+
 const CONTENT = {
   slides: { text: { word: 24, subtitle: 200 }, required: ['word'], media: true },
   works: { text: { title: 120, description: 200 }, required: ['title'], media: true },
@@ -18,13 +22,70 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     if (req.user.role !== 'admin') throw new HttpError(403, 'Admins only.');
     next();
   });
+  const needs = (permission) => (req, res, next) => {
+    if (!can(req.user, permission)) throw new HttpError(403, 'Your role does not allow this.');
+    next();
+  };
+  const audit = (req, action, detail = '', orderId = null) => db.insert('audit_log',
+    { user_id: req.user.id, action, detail: String(detail).slice(0, 200), order_id: orderId, created_at: new Date().toISOString() });
 
-  // ---------- Orders ----------
-  router.get('/orders', async (req, res) => {
+  /** Staff without sight of money get the order without any. */
+  const forStaff = (user, order) => {
+    if (can(user, 'money.view')) return order;
+    const { total, paid, payment, details, payment_status: _, ...rest } = order;
+    return {
+      ...rest,
+      payment: { express: payment.express },
+      details: { ...details, lines: details.lines.map(({ label }) => ({ label })) },
+    };
+  };
+  const allOrders = async () => {
     await orders.syncRecent();
     const rows = await db.all(`SELECT o.*, u.email AS account_email, u.phone AS account_phone
       FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.id DESC`);
-    res.json({ orders: await Promise.all(rows.map(orders.view)) });
+    return Promise.all(rows.map(orders.view));
+  };
+
+  // ---------- Overview and search ----------
+  router.get('/overview', needs('orders.view'), async (req, res) => {
+    const money = can(req.user, 'money.view');
+    const [list, ledger, { n }, activity] = await Promise.all([
+      allOrders(),
+      money ? db.all('SELECT order_id, amount, method, created_at FROM transactions ORDER BY created_at, id') : [],
+      db.get("SELECT COUNT(*) AS n FROM users WHERE role = 'customer'"),
+      db.all(`SELECT a.action, a.detail, a.order_id, a.created_at, u.name, u.email, u.phone
+        FROM audit_log a JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8`),
+    ]);
+    // What staff did about money is for those who may see money.
+    res.json(overview({ orders: list, ledger, customers: n, money, query: req.query,
+      activity: money ? activity : activity.filter((row) => !row.action.startsWith('Recorded')) }));
+  });
+
+  router.get('/search', needs('orders.view'), async (req, res) => {
+    const q = String(req.query.q || '').trim().slice(0, 60);
+    if (q.length < 2) return res.json({ results: [] });
+    const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+    const number = /^(?:bb-?)?(\d{4,})$/i.exec(q);
+    const found = await db.all(`SELECT id, name, phone FROM orders WHERE name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR id = ?
+      ORDER BY id DESC LIMIT 6`, like, like, number ? Number(number[1]) - 1000 : 0);
+    const results = found.map((o) => ({ kind: 'Order', title: `BB-${1000 + o.id}, ${o.name}`, note: o.phone, href: `/admin/orders?q=BB-${1000 + o.id}` }));
+    if (can(req.user, 'accounts')) {
+      for (const u of await db.all(`SELECT name, email, phone FROM users WHERE name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' LIMIT 5`, like, like, like)) {
+        const who = u.email || u.phone;
+        results.push({ kind: 'Account', title: u.name || who, note: who, href: `/admin/users?q=${encodeURIComponent(who)}` });
+      }
+    }
+    if (can(req.user, 'content')) {
+      for (const p of await db.all("SELECT title FROM products WHERE title LIKE ? ESCAPE '\\' LIMIT 5", like)) {
+        results.push({ kind: 'Product', title: p.title, note: '', href: '/admin/products' });
+      }
+    }
+    res.json({ results });
+  });
+
+  // ---------- Orders ----------
+  router.get('/orders', needs('orders.view'), async (req, res) => {
+    res.json({ orders: (await allOrders()).map((order) => forStaff(req.user, order)) });
   });
 
   const findOrder = async (id) => {
@@ -33,49 +94,64 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     return order;
   };
 
-  router.patch('/orders/:id', async (req, res) => {
-    await orders.setStatus(await findOrder(req.params.id), req.body.status, req.body.note);
+  router.patch('/orders/:id', needs('orders.manage'), async (req, res) => {
+    const order = await findOrder(req.params.id);
+    await orders.setStatus(order, req.body.status, req.body.note);
+    if (req.body.status !== order.status) await audit(req, 'Changed order status', `BB-${1000 + order.id}: ${STATUSES[req.body.status]}`, order.id);
+    else await audit(req, 'Sent a message on an order', `BB-${1000 + order.id}`, order.id);
     res.json({ ok: true });
   });
 
-  router.post('/orders/:id/paid', async (req, res) => {
-    await orders.markPaid((await findOrder(req.params.id)).id); // for cash or bank transfer
+  router.post('/orders/:id/paid', needs('money.record'), async (req, res) => {
+    const { id } = await findOrder(req.params.id);
+    const amount = await orders.markPaid(id, req.user.id); // for cash or bank transfer
+    if (amount) await audit(req, 'Recorded a payment', `BB-${1000 + id}: AED ${amount}`, id);
     res.json({ ok: true });
   });
 
-  router.post('/orders/:id/delivery', async (req, res) => {
+  router.post('/orders/:id/delivery', needs('orders.manage'), async (req, res) => {
     const order = await findOrder(req.params.id);
     const [file] = await uploads.claim(req.user, req.body.key, 'delivery');
     if (!file) throw new HttpError(400, 'Choose a file to deliver.');
     await db.insert('order_files', { order_id: order.id, kind: 'delivery', file: file.key, name: file.name });
+    await audit(req, 'Uploaded a finished file', `BB-${1000 + order.id}: ${file.name}`, order.id);
     await orders.notify(order.user_id, `A file was added to BB-${1000 + order.id}`,
       order.payment_status === 'paid' ? 'Download it from My orders.' : 'Pay for the order to download it.');
     res.json({ ok: true });
   });
 
   // ---------- Accounts ----------
-  router.get('/users', async (req, res) => {
+  router.get('/users', needs('accounts'), async (req, res) => {
     res.json({
-      users: await db.all(`SELECT u.id, u.name, u.email, u.phone, u.role, u.blocked, u.created_at,
+      users: await db.all(`SELECT u.id, u.name, u.email, u.phone, u.role, u.staff_role, u.blocked, u.created_at,
         u.phone IS NOT NULL AS can_reset,
         (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orders FROM users u ORDER BY u.id DESC`),
     });
   });
 
-  router.patch('/users/:id', async (req, res) => {
+  router.patch('/users/:id', needs('accounts'), async (req, res) => {
     const id = Number(req.params.id) || 0;
-    if (!await db.get('SELECT 1 FROM users WHERE id = ?', id)) throw new HttpError(404, 'Account not found.');
+    const account = await db.get('SELECT * FROM users WHERE id = ?', id);
+    if (!account) throw new HttpError(404, 'Account not found.');
     if (id === req.user.id) throw new HttpError(400, 'You cannot change your own role or block yourself.');
     const changes = {};
-    if (['admin', 'customer'].includes(req.body.role)) changes.role = req.body.role;
+    // 'customer', or a staff role. 'admin' on its own still means full access.
+    const role = req.body.role === 'admin' ? 'owner' : req.body.role;
+    if (role === 'customer') Object.assign(changes, { role: 'customer', staff_role: '' });
+    else if (Object.hasOwn(STAFF_ROLES, role || '')) Object.assign(changes, { role: 'admin', staff_role: role });
     if (typeof req.body.blocked === 'boolean') changes.blocked = req.body.blocked ? 1 : 0;
     await db.update('users', id, changes);
     if (changes.blocked) await db.run('DELETE FROM sessions WHERE user_id = ?', id);
+    const who = account.name || account.email || account.phone;
+    if (changes.role && (changes.role !== account.role || changes.staff_role !== staffRole(account))) {
+      await audit(req, 'Changed an account role', `${who}: ${STAFF_ROLES[changes.staff_role] || 'Customer'}`);
+    }
+    if (changes.blocked !== undefined) await audit(req, changes.blocked ? 'Blocked an account' : 'Unblocked an account', who);
     res.json({ ok: true });
   });
 
   // There is no SMS or email to reset a password with, so an admin gives a temporary one.
-  router.post('/users/:id/password', async (req, res) => {
+  router.post('/users/:id/password', needs('accounts'), async (req, res) => {
     const id = Number(req.params.id) || 0;
     const account = await db.get('SELECT phone FROM users WHERE id = ?', id);
     if (!account?.phone) throw new HttpError(404, 'That account does not sign in with a password.');
@@ -84,21 +160,23 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     await db.update('users', id, { password_hash: await hashPassword(password) });
     await db.run('DELETE FROM sessions WHERE user_id = ?', id);
     await db.run('DELETE FROM rate WHERE key = ?', `login:${account.phone}`);
+    await audit(req, 'Gave a temporary password', account.phone);
     res.json({ password });
   });
 
-  router.post('/notify', async (req, res) => {
+  router.post('/notify', needs('notify'), async (req, res) => {
     const title = String(req.body.title || '').trim().slice(0, 120);
     const body = String(req.body.body || '').trim().slice(0, 500);
     if (!title || !body) throw new HttpError(400, 'Write a title and a message.');
     // One statement, however many accounts there are.
     const sent = await db.run(`INSERT INTO notifications (user_id, title, body, link, created_at)
       SELECT id, ?, ?, '/notifications', ? FROM users WHERE blocked = 0`, title, body, new Date().toISOString());
+    await audit(req, 'Sent a notification to everyone', title);
     res.json({ sent });
   });
 
   // ---------- Settings ----------
-  router.put('/settings', async (req, res) => {
+  router.put('/settings', needs('settings'), async (req, res) => {
     const prices = {};
     for (const key of Object.keys(DEFAULT_PRICES)) {
       const value = Number(req.body.prices?.[key]);
@@ -111,6 +189,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     await db.setSetting('prices', prices);
     await db.setSetting('whatsapp', whatsapp);
     await db.setSetting('instagram', instagram);
+    await audit(req, 'Changed prices or contact settings');
     res.json({ ok: true });
   });
 
@@ -144,7 +223,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     return item;
   };
 
-  router.get('/content/:kind', async (req, res) => {
+  router.get('/content/:kind', needs('content'), async (req, res) => {
     spec(req.params.kind);
     res.json({ items: await db.all(`SELECT * FROM ${req.params.kind} ORDER BY sort, id`) });
   });
@@ -169,18 +248,20 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     } else {
       await db.insert(kind, row);
     }
+    await audit(req, existing ? 'Edited content' : 'Added content', `${kind}: ${row.title || row.question || existing?.title || existing?.question || existing?.word || ''}`);
     res.json({ ok: true });
   }
 
-  router.post('/content/:kind', save);
-  router.patch('/content/:kind/:id', save);
+  router.post('/content/:kind', needs('content'), save);
+  router.patch('/content/:kind/:id', needs('content'), save);
 
-  router.delete('/content/:kind/:id', async (req, res) => {
+  router.delete('/content/:kind/:id', needs('content'), async (req, res) => {
     const { kind, id } = req.params;
     spec(kind);
     const existing = await find(kind, id);
     await db.run(`DELETE FROM ${kind} WHERE id = ?`, existing.id);
     if (kind !== 'products') await storage.removePublic(existing.media);
+    await audit(req, 'Deleted content', `${kind}: ${existing.title || existing.question || existing.word || ''}`);
     res.json({ ok: true });
   });
 

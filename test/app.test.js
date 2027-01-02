@@ -255,3 +255,36 @@ test('an older database gains the portfolio description column and keeps its wor
   upgraded.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('each staff role is held to its own work, and money is recorded once in the ledger', async () => {
+  const owner = await phoneUser('0500000001', 'Owner');
+  const helper = await phoneUser('0586660000', 'Helper');
+  const customer = await phoneUser('0586661111', 'Ledger');
+  const made = await customer('/api/orders', { method: 'POST', body: { plan: 'package1', characters: 2, name: 'Ledger',
+    phone: '0586661111', occasion: 'Birthday', brief: 'x', neededBy: dateAhead(40) } });
+  const { id } = made.data.order;
+  const { id: helperId } = await db.get("SELECT id FROM users WHERE phone = '+971586660000'");
+  const as = (role) => owner(`/api/admin/users/${helperId}`, { method: 'PATCH', body: { role } });
+  const status = async (url, method = 'GET', body) => (await helper(url, { method, body })).status;
+
+  await as('support');
+  const seen = (await helper('/api/admin/orders')).data.orders[0];
+  assert.deepEqual([seen.total, seen.paid, seen.payment.due, seen.details.lines[0].amount], [undefined, undefined, undefined, undefined]);
+  assert.equal((await helper('/api/admin/overview')).data.money, null);
+  assert.equal(await status(`/api/admin/orders/${id}`, 'PATCH', { status: 'approved' }), 403);
+  assert.equal(await status('/api/admin/users'), 403);
+
+  await as('orders');
+  assert.equal(await status(`/api/admin/orders/${id}`, 'PATCH', { status: 'approved' }), 200);
+  assert.equal(await status(`/api/admin/orders/${id}/paid`, 'POST'), 403);
+  assert.equal(await status('/api/admin/settings', 'PUT', {}), 403);
+
+  await as('finance');
+  assert.equal(await status(`/api/admin/orders/${id}/paid`, 'POST'), 200);
+  assert.equal(await status(`/api/admin/orders/${id}`, 'PATCH', { status: 'completed' }), 403);
+  const rows = await db.all('SELECT amount, method, recorded_by FROM transactions WHERE order_id = ?', id);
+  assert.deepEqual(rows.map((r) => [r.amount, r.method, r.recorded_by]), [[325, 'manual', helperId]]);
+
+  await as('customer');
+  assert.equal(await status('/api/admin/orders'), 403);
+});

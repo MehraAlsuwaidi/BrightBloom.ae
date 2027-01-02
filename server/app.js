@@ -9,6 +9,7 @@ import { createOrders, STATUSES, OCCASIONS } from './orders.js';
 import { createStorage } from './storage.js';
 import { createUploads, REFERENCE_RULES } from './uploads.js';
 import { adminRoutes } from './admin.js';
+import { can, permissions, staffRole } from './permissions.js';
 
 // Read this way, so Vercel knows to ship the file with the server.
 const PAGE = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -90,6 +91,7 @@ export function createApp(config) {
 
   const publicUser = (u) => u && {
     id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, hasPassword: Boolean(u.password_hash),
+    staffRole: staffRole(u), permissions: permissions(u),
   };
 
   api.get('/site', async (req, res) => {
@@ -212,7 +214,7 @@ export function createApp(config) {
   // ---------- Orders ----------
   const ownOrder = async (req) => {
     const order = await db.get('SELECT * FROM orders WHERE id = ?', Number(req.params.id) || 0);
-    if (!order || (order.user_id !== req.user.id && req.user.role !== 'admin')) throw new HttpError(404, 'Order not found.');
+    if (!order || (order.user_id !== req.user.id && !can(req.user, 'orders.view'))) throw new HttpError(404, 'Order not found.');
     return order;
   };
   const orderById = async (id) => orders.view(await db.get('SELECT * FROM orders WHERE id = ?', id));
@@ -258,10 +260,12 @@ export function createApp(config) {
   api.get('/files/:id', signedIn, async (req, res) => {
     const file = await db.get(`SELECT f.*, o.user_id, o.payment_status FROM order_files f
       JOIN orders o ON o.id = f.order_id WHERE f.id = ?`, Number(req.params.id) || 0);
-    const admin = req.user.role === 'admin';
-    if (!file || (!admin && file.user_id !== req.user.id)) throw new HttpError(404, 'File not found.');
-    if (!admin && file.kind === 'delivery' && file.payment_status !== 'paid') {
-      throw new HttpError(402, 'Pay for this order to download the file.');
+    const own = file?.user_id === req.user.id;
+    if (!file || (!own && !can(req.user, 'orders.view'))) throw new HttpError(404, 'File not found.');
+    // Finished files go to the buyer once paid, and to the staff who handle them.
+    if (file.kind === 'delivery' && !can(req.user, 'orders.manage')) {
+      if (!own) throw new HttpError(404, 'File not found.');
+      if (file.payment_status !== 'paid') throw new HttpError(402, 'Pay for this order to download the file.');
     }
     await storage.download(res, file.file, file.name);
   });

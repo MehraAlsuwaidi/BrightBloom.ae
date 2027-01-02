@@ -45,11 +45,17 @@ CREATE TABLE IF NOT EXISTS notifications (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title TEXT NOT NULL, body TEXT NOT NULL, link TEXT NOT NULL DEFAULT '/notifications',
   read INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS transactions (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, amount INTEGER NOT NULL, method TEXT NOT NULL,
+  reference TEXT UNIQUE, recorded_by INTEGER, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+  order_id INTEGER, created_at TEXT NOT NULL);
 `;
 
 // Columns added after sites were already running. "CREATE TABLE IF NOT EXISTS" leaves old tables as they are.
 const ADDED = [
-  ['users', 'password_hash', 'TEXT'],
+  ['users', 'password_hash', 'TEXT'], ['users', 'staff_role', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
 async function addColumns(client) {
@@ -91,6 +97,26 @@ async function newPaymentAnswer(client) {
     args: ['Custom orders are paid after we approve them: 50% to confirm the order, which is non-refundable, and the rest when your design is ready. Express delivery is paid in full on approval, or the order is not confirmed. Use the Pay button in My orders. Ready-made designs are paid in full when you buy them. Payments are handled by Ziina.',
       'Custom orders are paid after we approve them, using the Pay button in My orders. Ready-made designs are paid when you buy them. Payments are handled by Ziina.'],
   });
+}
+
+/**
+ * Money taken before there was a ledger is entered once, dated from the order's last change. Those
+ * orders' Ziina payments are marked as counted, so they can never be entered a second time.
+ */
+async function openLedger(client) {
+  const tx = await client.transaction('write');
+  try {
+    const claimed = await tx.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('ledger-1', 'true')");
+    if (claimed.rowsAffected) {
+      await tx.execute(`INSERT INTO transactions (order_id, amount, method, created_at)
+        SELECT id, CASE WHEN payment_status = 'paid' THEN total ELSE paid END, 'earlier', updated_at
+        FROM orders WHERE payment_status = 'paid' OR paid > 0`);
+      await tx.execute("UPDATE payments SET counted = 1 WHERE order_id IN (SELECT id FROM orders WHERE payment_status = 'paid')");
+    }
+    await tx.commit();
+  } finally {
+    tx.close();
+  }
 }
 
 export const DEFAULT_SETTINGS = {
@@ -163,6 +189,7 @@ export function openDb(config) {
         await seed(connect());
         await newPrices(connect());
         await newPaymentAnswer(connect());
+        await openLedger(connect());
       })().catch((error) => { starting = null; throw error; });
       return starting;
     },

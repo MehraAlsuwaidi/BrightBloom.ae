@@ -21,10 +21,10 @@ export const ICONS = {
 };
 
 const CUSTOMER = [['/orders', 'My orders', 'orders'], ['/downloads', 'My downloads', 'downloads'], ['/account', 'Manage account', 'settings']];
+// The workspace has its own sidebar, so the site only needs the way in.
 const ADMIN = [
-  ['/admin', 'Dashboard', 'dashboard'], ['/admin/orders', 'Orders', 'orders'], 
-  ['/admin/works', 'Portfolio', 'works'], ['/admin/products', 'Products', 'products'], ['/admin/faqs', 'FAQs', 'faqs'],
-  ['/admin/users', 'Accounts', 'users'], ['/admin/settings', 'Settings', 'settings'], ['/orders', 'My orders', 'mine'], ['/account', 'Manage account', 'person'],
+  ['/admin', 'Dashboard', 'dashboard'], ['/admin/orders', 'Orders', 'orders'],
+  ['/orders', 'My orders', 'mine'], ['/account', 'Manage account', 'person'],
 ];
 const GUEST = [['/login', 'Sign in', 'signin'], ['/login?new=1', 'Create account', 'person']];
 

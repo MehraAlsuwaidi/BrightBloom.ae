@@ -2,81 +2,100 @@ import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, 
 import { t } from '../i18n.js';
 import { swatchRow } from '../colour-picker.js';
 import { showDate } from '../pricing.js';
+import { shell, leaveAdmin, may, find, pendingBadge } from '../admin/shell.js';
+import { overviewPage } from '../admin/overview.js';
 
-const TABS = [
-  ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['works', 'Portfolio'], ['products', 'Products'],
-  ['faqs', 'FAQs'], ['users', 'Accounts'], ['settings', 'Settings'],
-];
+const ROLES = { owner: 'Super Admin', orders: 'Order Manager', finance: 'Finance', support: 'Customer Support' };
+const roleOf = (u) => (u.role === 'admin' ? u.staff_role || 'owner' : 'customer');
+
 let orderFilter = 'pending';
 const reload = () => dispatchEvent(new Event('bb:route'));
+export { leaveAdmin };
 
 export async function admin(root, [tab = 'dashboard']) {
-  if (!user()) return needSignIn(`/admin/${tab}`);
+  if (!user()) { leaveAdmin(); return needSignIn(`/admin${tab === 'dashboard' ? '' : `/${tab}`}`); }
   if (user().role !== 'admin') return go('/', { replace: true });
-  root.innerHTML = String(html`
-    <section class="section admin">
-      <h1>Admin</h1>
-      <nav class="chips" aria-label="Admin sections">
-        ${TABS.map(([key, label]) => html`<a class="chip" href="/admin/${key}" ${key === tab ? html`aria-current="page"` : ''}>${label}</a>`)}
-      </nav>
-      <div data-body></div>
-    </section>`);
-  const body = root.querySelector('[data-body]');
-  if (tab === 'dashboard') await dashboardTab(body);
-  else if (tab === 'orders') await ordersTab(body);
-  else if (tab === 'users') await usersTab(body);
-  else if (tab === 'settings') settingsTab(body);
-  else if (FORMS[tab]) await contentTab(body, tab);
-}
-
-// ---------- Dashboard ----------
-async function dashboardTab(body) {
-  const [{ orders }, { users }] = await Promise.all([api('/admin/orders'), api('/admin/users')]);
-  const sales = orders.reduce((sum, o) => sum + o.payment.paid, 0);
-  const tiles = [
-    ...Object.entries(state.site.statuses).map(([key, label]) => [orders.filter((o) => o.status === key).length, label, key]),
-    [aed(sales), 'Paid sales'], [users.length, 'Accounts'],
-  ];
-  body.innerHTML = String(html`<div class="status-tabs">
-    ${tiles.map(([value, label, status]) => html`
-      <a class="status-tab glass" href="${label === 'Accounts' ? '/admin/users' : '/admin/orders'}" ${status ? html`data-status="${status}"` : ''}>
-        <strong>${value}</strong><span>${label}</span></a>`)}
-  </div>`);
-  body.querySelectorAll('[data-status]').forEach((a) => a.addEventListener('click', () => { orderFilter = a.dataset.status; }));
+  const key = tab === 'dashboard' ? 'overview' : tab;
+  const section = find(key);
+  // A page that does not exist, or that this role may not open, leads back to the first screen.
+  if (!section || !may(section[3])) return go('/admin', { replace: true });
+  state.roleName = ROLES[user().staffRole];
+  const { content, actions } = shell(key);
+  // The overview brings this figure with it.
+  if (key !== 'overview') api('/admin/overview?range=today').then((data) => pendingBadge(data.counts.pending)).catch(() => {});
+  try {
+    if (key === 'overview') await overviewPage(content, actions);
+    else if (key === 'orders' || key === 'approvals') await ordersTab(content, key === 'approvals');
+    else if (key === 'users') await usersTab(content);
+    else if (key === 'pricing') pricingTab(content);
+    else if (key === 'settings') settingsTab(content);
+    else if (key === 'notifications') await noticesTab(content);
+    else await contentTab(content, key);
+  } catch (error) {
+    content.innerHTML = String(html`<p class="card glass" role="alert">${error.message}</p>`);
+  }
 }
 
 // ---------- Orders ----------
-async function ordersTab(body) {
+/** Lists reached from the overview's cards. Each needs sight of money. */
+const VIEWS = {
+  upfront: ['Awaiting upfront payment', (o) => o.status === 'approved' && o.payment.paid < o.payment.deposit],
+  progress: ['Confirmed, in progress', (o) => o.status === 'approved' && o.payment.paid >= o.payment.deposit],
+  owing: ['Outstanding balances', (o) => ['approved', 'completed'].includes(o.status) && o.payment.remaining > 0],
+};
+
+async function ordersTab(body, approvals) {
   const { orders } = await api('/admin/orders');
   const { statuses } = state.site;
+  const query = new URLSearchParams(location.search);
+  let q = query.get('q') || '';
+  let view = may('money.view') && Object.hasOwn(VIEWS, query.get('view') || '') ? query.get('view') : '';
+  if (approvals) orderFilter = 'pending';
+  else if (Object.hasOwn(statuses, query.get('status') || '')) orderFilter = query.get('status');
+  const money = may('money.view');
+  const matches = (o) => {
+    const needle = q.trim().toLowerCase();
+    // A search looks through every order, whatever its status.
+    if (needle) return [o.number, o.name, o.phone, o.details.title].join(' ').toLowerCase().includes(needle);
+    if (view) return VIEWS[view][1](o);
+    return o.status === orderFilter;
+  };
+  body.innerHTML = String(html`
+    <div class="status-tabs" data-tabs ${approvals ? 'hidden' : ''}></div>
+    <div class="adm-filter">
+      <input type="search" data-q value="${q}" placeholder="Order number, name or mobile" aria-label="Search orders">
+      ${view && html`<button type="button" class="btn small light" data-clear-view>${VIEWS[view][0]} ✕</button>`}
+    </div>
+    <div data-list></div>`);
   const draw = () => {
-    const list = orders.filter((o) => o.status === orderFilter);
-    body.innerHTML = String(html`
-      <div class="status-tabs">
-        ${Object.entries(statuses).map(([key, label]) => html`
-          <button class="status-tab glass" data-tab="${key}" aria-pressed="${key === orderFilter}">
-            <strong>${orders.filter((o) => o.status === key).length}</strong><span>${label}</span></button>`)}
-      </div>
-      ${!list.length && html`<p class="empty glass">No ${statuses[orderFilter].toLowerCase()} orders.</p>`}
+    const list = orders.filter(matches);
+    body.querySelector('[data-tabs]').innerHTML = String(html`
+      ${Object.entries(statuses).map(([key, label]) => html`
+        <button class="status-tab glass" data-tab="${key}" aria-pressed="${!q && !view && key === orderFilter}">
+          <strong>${orders.filter((o) => o.status === key).length}</strong><span>${label}</span></button>`)}`);
+    const box = body.querySelector('[data-list]');
+    box.innerHTML = String(html`
+      ${!list.length && html`<p class="card glass adm-empty">${approvals && !q ? 'No requests are waiting for approval.' : 'No orders to show.'}</p>`}
       ${list.map((o) => html`
         <article class="glass card order-card" data-id="${o.id}">
           <header><h2 class="h3">${o.number}, ${o.details.title}</h2>
-            <span class="status ${o.released ? 'completed' : o.payment.paid ? 'approved' : 'on_hold'}">${o.released ? 'Paid' : o.payment.paid ? 'Part paid' : 'Not paid'}</span></header>
+            <span><span class="status ${o.status}">${statuses[o.status]}</span>
+            ${money && html`<span class="status ${o.released ? 'completed' : o.payment.paid ? 'approved' : 'on_hold'}">${o.released ? 'Paid' : o.payment.paid ? 'Part paid' : 'Not paid'}</span>`}</span></header>
           <dl class="facts">
             <div><dt>Ordered</dt><dd>${when(o.created_at)}</dd></div>
             <div><dt>Customer</dt><dd>${o.name}</dd></div>
             <div><dt>Mobile</dt><dd><a href="https://wa.me/${o.phone.slice(1)}" target="_blank" rel="noopener">${o.phone}</a></dd></div>
             <div><dt>Account</dt><dd>${o.account_email || o.account_phone}</dd></div>
-            <div><dt>Total</dt><dd>${aed(o.total)}</dd></div>
+            ${money && html`<div><dt>Total</dt><dd>${aed(o.total)}</dd></div>
             <div><dt>Received</dt><dd>${aed(o.payment.paid)}</dd></div>
-            ${!o.released && html`<div><dt>Remaining</dt><dd>${aed(o.payment.remaining)}</dd></div>`}
+            ${!o.released && html`<div><dt>Remaining</dt><dd>${aed(o.payment.remaining)}</dd></div>`}`}
             ${o.details.occasion && html`<div><dt>Occasion</dt><dd>${o.details.occasion}</dd></div>`}
             ${o.details.neededBy && html`<div><dt>Needed by</dt><dd dir="ltr">${showDate(o.details.neededBy)}</dd></div>`}
             ${o.details.characters && html`<div><dt>Characters</dt><dd>${o.details.characters}</dd></div>`}
           </dl>
-          ${o.status === 'approved' && !o.payment.paid && o.kind !== 'product' && html`<p class="terms">${o.payment.express
+          ${money && o.status === 'approved' && !o.payment.paid && o.kind !== 'product' && html`<p class="terms">${o.payment.express
             ? 'Not confirmed: waiting for 100% payment (express).' : 'Not confirmed: waiting for the 50% payment.'}</p>`}
-          <p class="breakdown">${o.details.lines.map((l) => `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}`).join(t(', '))}</p>
+          <p class="breakdown">${o.details.lines.map((l) => (money ? `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}` : t(l.label))).join(t(', '))}</p>
           ${o.details.colours?.length > 0 && html`
             <div role="group" aria-label="Preferred colours">${swatchRow(o.details.colours)}</div>`}
           ${o.details.brief && html`<p class="note">${o.details.brief}</p>`}
@@ -84,21 +103,20 @@ async function ordersTab(body) {
             ${o.references.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>Photo: ${f.name}</a>`)}
             ${o.deliveries.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>Delivered: ${f.name}</a>`)}
           </div>
-          <form class="manage">
+          ${may('orders.manage') && html`<form class="manage">
             <label>Status<select name="status">${Object.entries(statuses).map(([k, v]) => html`<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`)}</select></label>
             <label class="grow">Message to customer<input name="note" value="${o.admin_note}" maxlength="1000"></label>
             <button class="btn small">Update order</button>
-          </form>
+          </form>`}
           <div class="actions">
-            <label class="btn small light file">Upload finished file<input type="file" data-deliver></label>
-            ${!o.released && html`<button class="btn small light" data-paid="${o.payment.due || o.payment.remaining}">${`Mark ${aed(o.payment.due || o.payment.remaining)} as received`}</button>`}
+            ${may('orders.manage') && html`<label class="btn small light file">Upload finished file<input type="file" data-deliver></label>`}
+            ${may('money.record') && !o.released && html`<button class="btn small light" data-paid="${o.payment.due || o.payment.remaining}">${`Mark ${aed(o.payment.due || o.payment.remaining)} as received`}</button>`}
           </div>
         </article>`)}`);
 
-    body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { orderFilter = b.dataset.tab; draw(); }));
-    body.querySelectorAll('article').forEach((card) => {
+    box.querySelectorAll('article').forEach((card) => {
       const { id } = card.dataset;
-      card.querySelector('form').addEventListener('submit', (event) => {
+      card.querySelector('form')?.addEventListener('submit', (event) => {
         event.preventDefault();
         busy(event.target.querySelector('button'), async () => {
           await api(`/admin/orders/${id}`, { method: 'PATCH', body: Object.fromEntries(new FormData(event.target)) });
@@ -106,7 +124,7 @@ async function ordersTab(body) {
           reload();
         });
       });
-      card.querySelector('[data-deliver]').addEventListener('change', (event) => busy(null, async () => {
+      card.querySelector('[data-deliver]')?.addEventListener('change', (event) => busy(null, async () => {
         toast('Uploading…');
         const key = await uploadFile(event.target.files[0], 'delivery');
         await api(`/admin/orders/${id}/delivery`, { method: 'POST', body: { key } });
@@ -119,6 +137,18 @@ async function ordersTab(body) {
       });
     });
   };
+  body.querySelector('[data-tabs]').addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-tab]');
+    if (!tab) return;
+    orderFilter = tab.dataset.tab;
+    q = '';
+    view = '';
+    body.querySelector('[data-q]').value = '';
+    body.querySelector('[data-clear-view]')?.remove();
+    draw();
+  });
+  body.querySelector('[data-q]').addEventListener('input', (event) => { q = event.target.value; draw(); });
+  body.querySelector('[data-clear-view]')?.addEventListener('click', (event) => { view = ''; event.target.remove(); draw(); });
   draw();
 }
 
@@ -215,29 +245,40 @@ async function contentTab(body, kind) {
 async function usersTab(body) {
   const { users } = await api('/admin/users');
   body.innerHTML = String(html`
+    <details class="glass card"><summary>What each role can do</summary><dl class="facts">
+      <div><dt>Super Admin</dt><dd>Everything</dd></div>
+      <div><dt>Order Manager</dt><dd>Orders, approvals and finished files; sees prices</dd></div>
+      <div><dt>Finance</dt><dd>Reads orders and money; records payments</dd></div>
+      <div><dt>Customer Support</dt><dd>Reads orders and customer details; no money</dd></div>
+    </dl><p>To add a team member, ask them to create an account, then choose their role here.</p></details>
     <label class="search">Search accounts<input type="search" placeholder="Name, email or number"></label>
     <div class="glass card table-wrap"><table>
       <thead><tr><th>Name</th><th>Email or mobile</th><th>Joined</th><th>Orders</th><th>Role</th><th>Access</th></tr></thead>
       <tbody>${users.map((u) => html`
         <tr data-id="${u.id}">
           <td>${u.name || 'No name yet'}</td><td>${u.email || u.phone}</td><td>${when(u.created_at)}</td><td>${u.orders}</td>
-          ${u.id === user().id ? html`<td>Admin (you)</td><td>Active</td>` : html`
-            <td><select data-role aria-label="Role"><option value="customer" ${u.role === 'customer' ? 'selected' : ''}>Customer</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option></select></td>
+          ${u.id === user().id ? html`<td>${ROLES[user().staffRole]} (you)</td><td>Active</td>` : html`
+            <td><select data-role aria-label="Role">${[['customer', 'Customer'], ...Object.entries(ROLES)].map(([k, v]) => html`
+              <option value="${k}" ${k === roleOf(u) ? 'selected' : ''}>${v}</option>`)}</select></td>
             <td><button class="btn small ${u.blocked ? 'light' : 'danger'}" data-block="${!u.blocked}">${u.blocked ? 'Unblock' : 'Block'}</button>
               ${u.can_reset ? html`<button class="btn small light" data-reset>New password</button>` : ''}</td>`}
         </tr>`)}</tbody>
     </table></div>`);
-  body.querySelector('[type=search]').addEventListener('input', (e) => {
-    const q = e.target.value.toLowerCase();
+  const search = body.querySelector('[type=search]');
+  const filter = () => {
+    const q = search.value.toLowerCase();
     body.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = !tr.textContent.toLowerCase().includes(q); });
-  });
+  };
+  search.value = new URLSearchParams(location.search).get('q') || '';
+  search.addEventListener('input', filter);
+  filter();
   const patch = (el, changes) => busy(el, async () => {
     await api(`/admin/users/${el.closest('tr').dataset.id}`, { method: 'PATCH', body: changes });
     toast('Account updated.');
     reload();
   });
   body.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', () => {
-    if (s.value === 'admin' && !confirm(t('Give this person full admin access?'))) return reload();
+    if (s.value !== 'customer' && !confirm(t(s.value === 'owner' ? 'Give this person full admin access?' : 'Give this person staff access?'))) return reload();
     patch(s, { role: s.value });
   }));
   body.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', () => {
@@ -258,45 +299,98 @@ const PRICE_LABELS = {
   express: 'Express delivery (under 30 days)',
 };
 
-function settingsTab(body) {
+/** Prices and contact details are saved together, so each screen sends the other's as they are. */
+function saveSettings(form, changes) {
   const { prices, whatsapp, instagram } = state.site;
+  return busy(form.querySelector('button'), async () => {
+    await api('/admin/settings', { method: 'PUT', body: { prices, whatsapp: `+${whatsapp}`, instagram, ...changes } });
+    await refreshSite();
+    toast('Settings saved.');
+    reload();
+  });
+}
+
+function pricingTab(body) {
+  const { prices } = state.site;
   body.innerHTML = String(html`
-    <form class="glass card" data-settings>
+    <form class="glass card">
       <h2 class="h3">Prices in AED</h2>
       <div class="fields">
         ${Object.entries(PRICE_LABELS).map(([k, label]) => html`<label>${label}<input type="number" min="0" step="1" required name="${k}" value="${prices[k]}"></label>`)}
       </div>
+      <p>Orders already placed keep the prices they were placed at.</p>
+      <button class="btn small">Save prices</button>
+    </form>`);
+  body.querySelector('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!confirm(t('Change the prices customers see from now on?'))) return;
+    saveSettings(event.target, { prices: Object.fromEntries(new FormData(event.target)) });
+  });
+}
+
+function settingsTab(body) {
+  const { whatsapp, instagram } = state.site;
+  body.innerHTML = String(html`
+    <form class="glass card">
       <h2 class="h3">Contact</h2>
       <div class="fields">
         <label>WhatsApp number<input name="whatsapp" type="tel" required value="+${whatsapp}"></label>
         <label>Instagram link<input name="instagram" type="url" required value="${instagram}"></label>
       </div>
       <button class="btn small">Save settings</button>
-    </form>
-    <form class="glass card" data-broadcast>
-      <h2 class="h3">Send a notification to everyone</h2>
-      <div class="fields">
-        <label class="wide">Title<input name="title" required maxlength="120"></label>
-        <label class="wide">Message<textarea name="body" rows="3" required maxlength="500"></textarea></label>
-      </div>
-      <button class="btn small">Send notification</button>
     </form>`);
-  body.querySelector('[data-settings]').addEventListener('submit', (event) => {
+  body.querySelector('form').addEventListener('submit', (event) => {
     event.preventDefault();
-    const { whatsapp: number, instagram: link, ...values } = Object.fromEntries(new FormData(event.target));
+    saveSettings(event.target, Object.fromEntries(new FormData(event.target)));
+  });
+}
+
+async function noticesTab(body) {
+  const { items } = await api('/notifications');
+  let unreadOnly = false;
+  body.innerHTML = String(html`
+    ${may('notify') && html`<details class="glass card"><summary>Send a notification to everyone</summary>
+      <form data-broadcast>
+        <div class="fields">
+          <label class="wide">Title<input name="title" required maxlength="120"></label>
+          <label class="wide">Message<textarea name="body" rows="3" required maxlength="500"></textarea></label>
+        </div>
+        <button class="btn small">Send notification</button>
+      </form></details>`}
+    <div class="adm-filter">
+      <button type="button" class="btn small light" data-unread aria-pressed="false">Unread only</button>
+      <button type="button" class="btn small light" data-all>Mark all as read</button>
+    </div>
+    <div class="adm-panel" data-list></div>`);
+  const draw = () => {
+    const list = items.filter((n) => !unreadOnly || !n.read);
+    body.querySelector('[data-list]').innerHTML = String(list.length
+      ? html`<ul class="adm-list">${list.map((n) => html`
+        <li><a href="${n.link}" data-note="${n.id}"><span><b>${n.title}</b><small>${n.body}</small></span><em>${!n.read && html`<span class="status pending">Unread</span><br>`}${when(n.created_at)}</em></a></li>`)}</ul>`
+      : html`<p class="adm-empty">No notifications to show.</p>`);
+  };
+  body.querySelector('[data-unread]').addEventListener('click', (event) => {
+    unreadOnly = !unreadOnly;
+    event.target.setAttribute('aria-pressed', String(unreadOnly));
+    event.target.classList.toggle('light', !unreadOnly);
+    draw();
+  });
+  body.querySelector('[data-all]').addEventListener('click', (event) => busy(event.target, async () => {
+    await api('/notifications/read', { method: 'POST', body: {} });
+    reload();
+  }));
+  body.querySelector('[data-list]').addEventListener('click', (event) => {
+    const note = event.target.closest('[data-note]');
+    if (note) api('/notifications/read', { method: 'POST', body: { id: Number(note.dataset.note) } }).catch(() => {});
+  });
+  body.querySelector('[data-broadcast]')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!confirm(t('Send this to every account?'))) return;
     busy(event.target.querySelector('button'), async () => {
-      await api('/admin/settings', { method: 'PUT', body: { whatsapp: number, instagram: link, prices: values } });
-      await refreshSite();
-      toast('Settings saved.');
+      const { sent } = await api('/admin/notify', { method: 'POST', body: Object.fromEntries(new FormData(event.target)) });
+      toast(`Sent to ${sent} accounts.`);
       reload();
     });
   });
-  body.querySelector('[data-broadcast]').addEventListener('submit', (event) => {
-    event.preventDefault();
-    busy(event.target.querySelector('button'), async () => {
-      const { sent } = await api('/admin/notify', { method: 'POST', body: Object.fromEntries(new FormData(event.target)) });
-      event.target.reset();
-      toast(`Sent to ${sent} accounts.`);
-    });
-  });
+  draw();
 }

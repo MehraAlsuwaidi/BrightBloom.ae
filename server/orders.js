@@ -1,5 +1,6 @@
 import { normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
+import { can } from './permissions.js';
 import { quote, deliveryProblem, paymentPlan, paymentTerms, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
 
 export const STATUSES = {
@@ -26,9 +27,10 @@ export function createOrders(db, ziina, uploads) {
     await db.insert('notifications', { user_id: userId, title, body, link, created_at: now() });
   }
 
+  /** Order notices name sums of money, so they go to the staff who may see them. */
   async function notifyAdmins(title, body) {
-    for (const admin of await db.all("SELECT id FROM users WHERE role = 'admin' AND blocked = 0")) {
-      await notify(admin.id, title, body, '/admin/orders');
+    for (const admin of await db.all("SELECT id, role, staff_role FROM users WHERE role = 'admin' AND blocked = 0")) {
+      if (can(admin, 'money.view')) await notify(admin.id, title, body, '/admin/orders');
     }
   }
 
@@ -167,7 +169,11 @@ export function createOrders(db, ziina, uploads) {
   async function credit(intentId) {
     const payment = await db.get('SELECT * FROM payments WHERE intent_id = ?', intentId);
     const amount = payment.amount / 100;
-    const [changed] = await db.batch([
+    const [, changed] = await db.batch([
+      // Money that arrived is recorded even if the order had already been settled another way.
+      [`INSERT OR IGNORE INTO transactions (order_id, amount, method, reference, created_at)
+        SELECT order_id, amount / 100, 'ziina', intent_id, ? FROM payments WHERE intent_id = ? AND counted = 0`,
+      [now(), intentId]],
       [`UPDATE orders SET paid = MIN(total, paid + ?), payment_status = CASE WHEN paid + ? >= total THEN 'paid' ELSE 'part' END
         WHERE id = ? AND payment_status != 'paid' AND EXISTS (SELECT 1 FROM payments WHERE intent_id = ? AND counted = 0)`,
       [amount, amount, payment.order_id, intentId]],
@@ -178,15 +184,21 @@ export function createOrders(db, ziina, uploads) {
   }
 
   /** Money taken outside Ziina: what is due now, or else all that is left. */
-  async function markPaid(orderId) {
+  async function markPaid(orderId, recordedBy = null) {
     const order = await db.get('SELECT * FROM orders WHERE id = ?', orderId);
     const pay = planOf(order);
     const amount = pay.due || pay.remaining;
     if (!amount) return;
     // Only one of two presses can win, as the second no longer finds the same sum paid.
-    const won = await db.run(`UPDATE orders SET paid = ?, payment_status = ? WHERE id = ? AND paid = ? AND payment_status != 'paid'`,
-      pay.paid + amount, amount === pay.remaining ? 'paid' : 'part', order.id, order.paid);
+    const same = "id = ? AND paid = ? AND payment_status != 'paid'";
+    const [, won] = await db.batch([
+      [`INSERT INTO transactions (order_id, amount, method, recorded_by, created_at)
+        SELECT id, ?, 'manual', ?, ? FROM orders WHERE ${same}`, [amount, recordedBy, now(), order.id, order.paid]],
+      [`UPDATE orders SET paid = ?, payment_status = ? WHERE ${same}`,
+        [pay.paid + amount, amount === pay.remaining ? 'paid' : 'part', order.id, order.paid]],
+    ]);
     if (won) await received(order.id, amount);
+    return won ? amount : 0;
   }
 
   /** Ask Ziina about every payment attempt not yet counted, and count the completed ones. */
