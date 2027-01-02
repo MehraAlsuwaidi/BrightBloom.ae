@@ -59,7 +59,7 @@ database and files are kept in `DATA_DIR`: back it up.
 
 ## How orders work
 
-`Pending approval` → `Approved` (customer can pay) → `Completed`, or `On hold` at any point.
+`Pending approval` → `Approved` (customer pays 50% to confirm, or 100% for express delivery) → `Completed` (customer pays the rest, then downloads), or `On hold` at any point. Ready-made designs are paid in full when bought.
 A download unlocks only when the order is paid. For cash or bank transfer, use **Mark as paid**.
 Ready-made designs skip approval.
 
