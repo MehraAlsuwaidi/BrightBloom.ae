@@ -48,6 +48,9 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE TABLE IF NOT EXISTS transactions (
   id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, amount INTEGER NOT NULL, method TEXT NOT NULL,
   reference TEXT UNIQUE, recorded_by INTEGER, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS customer_notes (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, author_id INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL,
+  created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS downloads (
   id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, user_id INTEGER NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -77,6 +80,7 @@ const ADDED = [
   ['works', 'featured', 'INTEGER NOT NULL DEFAULT 0'],
   ['orders', 'due_date', "TEXT NOT NULL DEFAULT ''"], ['orders', 'released_at', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'preview_answer', "TEXT NOT NULL DEFAULT ''"],
+  ['notifications', 'category', "TEXT NOT NULL DEFAULT 'orders'"], ['users', 'muted', "TEXT NOT NULL DEFAULT ''"],
   ['users', 'password_hash', 'TEXT'], ['users', 'staff_role', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
@@ -189,6 +193,7 @@ export const DEFAULT_SETTINGS = {
   refundPolicy: '',
   packages: DEFAULT_PACKAGES,
   daysOff: { dates: [], weekdays: [] },
+  reminderDays: 3,
 };
 
 /** Turso in production; a file on this computer otherwise. Both speak SQLite. */

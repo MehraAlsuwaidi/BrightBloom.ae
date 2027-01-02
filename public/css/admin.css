@@ -250,3 +250,5 @@ a.adm-kpi:hover { border-color: var(--gold); }
 .adm-search[hidden] { display: none; }
 .adm-search[hidden] ~ .adm-bell { margin-inline-start: auto; }
 .adm-weekdays { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; }
+.adm-filter > * { min-width: 0; max-width: 100%; }
+.adm-who { min-width: 0; overflow-wrap: anywhere; }

@@ -182,6 +182,7 @@ export function createWorkflow(db, orders) {
       if (!text) throw new HttpError(400, 'Give the reason for cancelling.');
     }
     await save(order, { production_status: stage, ...(text && { admin_note: text }) });
+    if (stage === 'cancelled') await orders.notifyAdmins(`${number(order.id)}: cancelled`, `${order.name}. ${text}`.slice(0, 140), order.id);
     await orders.event(order.id, actor, 'production', `Production: ${PRODUCTION[stage]}`, { message: text }, false);
     const balance = FINISHED.includes(stage) && order.payment.remaining > 0;
     const said = {
@@ -240,7 +241,8 @@ export function createWorkflow(db, orders) {
     await db.insert('order_files', { order_id: order.id, kind: 'preview', file: file.key, name: file.name });
     await save(order, { production_status: 'preview_ready', preview_answer: '' });
     await orders.event(order.id, actor, 'preview', 'Preview uploaded', {}, false);
-    await tell(order, 'A preview is ready', 'Open My orders to see it, then approve it or ask for changes.');
+    await tell(order, order.previews.length ? 'A revised preview is ready' : 'A preview is ready',
+      'Open My orders to see it, then approve it or ask for changes.');
   }
 
   /** The customer approves the latest preview, or asks for changes. */

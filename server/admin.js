@@ -7,6 +7,7 @@ import { overview } from './overview.js';
 import { finance } from './finance.js';
 import { createWorkflow } from './workflow.js';
 import { OCCASIONS } from './orders.js';
+import { customerRoutes } from './customers.js';
 import { DEFAULT_PRICES, DEFAULT_PACKAGES, MAX_CHARACTERS } from '../public/js/pricing.js';
 
 // What the admin can edit in each content list.
@@ -74,6 +75,11 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     const found = await db.all(`SELECT id, name, phone FROM orders WHERE name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR id = ?
       ORDER BY id DESC LIMIT 6`, like, like, number ? Number(number[1]) - 1000 : 0);
     const results = found.map((o) => ({ kind: 'Order', title: `BB-${1000 + o.id}, ${o.name}`, note: o.phone, href: `/admin/orders?q=BB-${1000 + o.id}` }));
+    if (can(req.user, 'customers.view')) {
+      for (const u of await db.all(`SELECT id, name, email, phone FROM users WHERE role = 'customer' AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\') LIMIT 5`, like, like, like)) {
+        results.push({ kind: 'Customer', title: u.name || u.email || u.phone, note: u.email || u.phone, href: `/admin/customers/${u.id}` });
+      }
+    }
     if (can(req.user, 'accounts')) {
       for (const u of await db.all(`SELECT name, email, phone FROM users WHERE name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' LIMIT 5`, like, like, like)) {
         const who = u.email || u.phone;
@@ -265,6 +271,8 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     res.json({ ok: true });
   });
 
+  customerRoutes(router, { db, orders, needs, audit, allOrders });
+
   // ---------- Accounts ----------
   router.get('/users', needs('accounts'), async (req, res) => {
     res.json({
@@ -309,13 +317,43 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     res.json({ password });
   });
 
+  // A new team member gets a temporary password to pass on; there is no email or SMS to invite with.
+  router.post('/users', needs('accounts'), async (req, res) => {
+    const name = String(req.body.name || '').trim().slice(0, 80);
+    const phone = normalisePhone(req.body.phone);
+    const role = String(req.body.role || '');
+    if (!name) throw new HttpError(400, 'Enter a name.');
+    if (!Object.hasOwn(STAFF_ROLES, role)) throw new HttpError(400, 'Choose a role.');
+    if (await db.get('SELECT id FROM users WHERE phone = ?', phone)) {
+      throw new HttpError(409, 'That number already has an account. Change its role in the list.');
+    }
+    const password = crypto.randomBytes(9).toString('base64url');
+    await db.insert('users', { name, phone, role: 'admin', staff_role: role, password_hash: await hashPassword(password), created_at: new Date().toISOString() });
+    await audit(req, 'Added a team member', `${name}: ${STAFF_ROLES[role]}`);
+    res.json({ password });
+  });
+
+  router.get('/users/:id/activity', needs('accounts'), async (req, res) => {
+    res.json({ activity: await db.all('SELECT action, detail, created_at FROM audit_log WHERE user_id = ? ORDER BY id DESC LIMIT 50',
+      Number(req.params.id) || 0) });
+  });
+
+  router.post('/users/:id/signout', needs('accounts'), async (req, res) => {
+    const id = Number(req.params.id) || 0;
+    if (id === req.user.id) throw new HttpError(400, 'Use Sign out for your own account.');
+    await db.run('DELETE FROM sessions WHERE user_id = ?', id);
+    await audit(req, 'Signed an account out everywhere', String(id));
+    res.json({ ok: true });
+  });
+
   router.post('/notify', needs('notify'), async (req, res) => {
     const title = String(req.body.title || '').trim().slice(0, 120);
     const body = String(req.body.body || '').trim().slice(0, 500);
     if (!title || !body) throw new HttpError(400, 'Write a title and a message.');
     // One statement, however many accounts there are.
-    const sent = await db.run(`INSERT INTO notifications (user_id, title, body, link, created_at)
-      SELECT id, ?, ?, '/notifications', ? FROM users WHERE blocked = 0`, title, body, new Date().toISOString());
+    const sent = await db.run(`INSERT INTO notifications (user_id, title, body, link, category, created_at)
+      SELECT id, ?, ?, '/notifications', 'announcements', ? FROM users WHERE blocked = 0 AND muted NOT LIKE '%announcements%'`,
+      title, body, new Date().toISOString());
     await audit(req, 'Sent a notification to everyone', title);
     res.json({ sent });
   });
@@ -337,6 +375,11 @@ export function adminRoutes({ db, orders, uploads, storage }) {
         .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
       if (weekdays.length > 6) throw new HttpError(400, 'Leave at least one day of the week open.');
       await db.setSetting('daysOff', { dates: [...new Set(dates)].sort(), weekdays });
+    }
+    if (req.body.reminderDays !== undefined) {
+      const days = Number(req.body.reminderDays);
+      if (!Number.isInteger(days) || days < 0 || days > 30) throw new HttpError(400, 'Remind from 0 to 30 days ahead.');
+      await db.setSetting('reminderDays', days);
     }
     await audit(req, 'Changed contact or policy settings');
     res.json({ ok: true });

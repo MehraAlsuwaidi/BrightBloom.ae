@@ -513,3 +513,59 @@ test('previews, revisions, a designer who sees only their own work, and closed d
   await admin('/api/admin/settings', { method: 'PUT', body: { whatsapp: '+971527719930',
     instagram: 'https://instagram.com/brightbloom.ae', daysOff: { dates: [], weekdays: [] } } });
 });
+
+test('customer records, new team members and notification choices', async () => {
+  await db.run('DELETE FROM rate');
+  const ahead = (days) => new Date(Date.now() + (4 + days * 24) * 3_600_000).toISOString().slice(0, 10);
+  const admin = client();
+  await admin('/api/auth/login', { method: 'POST', body: { phone: '0500000001', password: 'test-password' } });
+  const customer = await phoneUser('0587778888', 'Noor');
+  const me = (await customer('/api/site')).data.user;
+  await customer('/api/orders', { method: 'POST', body: { plan: 'package2', characters: 2, name: 'Noor', phone: '0587778888',
+    occasion: 'Birthday', brief: 'Roses', neededBy: ahead(40) } });
+
+  const row = (await admin('/api/admin/customers')).data.customers.find((c) => c.id === me.id);
+  assert.deepEqual([row.orders, row.active, row.completed, row.paid, row.segments], [1, 1, 0, 0, ['new', 'active']]);
+
+  await admin(`/api/admin/customers/${me.id}/note`, { method: 'POST', body: { text: 'Prefers pink' } });
+  await admin(`/api/admin/customers/${me.id}/message`, { method: 'POST', body: { text: 'Hello Noor' } });
+  const profile = (await admin(`/api/admin/customers/${me.id}`)).data;
+  assert.equal(profile.notes[0].text, 'Prefers pink');
+  assert.equal(profile.talk[0].text, 'Hello Noor');
+  const inbox = async () => (await customer('/api/notifications')).data.items;
+  assert.equal((await inbox()).filter((n) => n.body === 'Hello Noor' && n.category === 'messages').length, 1);
+  assert.doesNotMatch(JSON.stringify(await inbox()), /Prefers pink/);
+  // The same unread message is not delivered twice.
+  await admin(`/api/admin/customers/${me.id}/message`, { method: 'POST', body: { text: 'Hello Noor' } });
+  assert.equal((await inbox()).filter((n) => n.body === 'Hello Noor').length, 1);
+
+  await customer('/api/me', { method: 'PATCH', body: { muted: ['announcements', 'payments'] } });
+  assert.deepEqual((await customer('/api/site')).data.user.muted, ['announcements'], 'order updates cannot be switched off');
+  await admin('/api/admin/notify', { method: 'POST', body: { title: 'Offer', body: 'New designs' } });
+  assert.equal((await inbox()).some((n) => n.title === 'Offer'), false);
+
+  // The team is reminded of a delivery that is close.
+  await admin('/api/admin/settings', { method: 'PUT', body: { whatsapp: '+971527719930',
+    instagram: 'https://instagram.com/brightbloom.ae', reminderDays: 30 } });
+  await customer('/api/orders', { method: 'POST', body: { plan: 'package2', characters: 2, name: 'Noor', phone: '0587778888',
+    occasion: 'Birthday', brief: 'Roses', neededBy: ahead(20) } });
+  await db.run("DELETE FROM rate WHERE key LIKE 'remind:%'");
+  const reminders = async () => (await admin('/api/notifications')).data.items.filter((n) => n.category === 'reminders');
+  const first = (await reminders()).length;
+  assert.ok(first > 0);
+  assert.equal((await reminders()).length, first, 'once a day');
+
+  const added = await admin('/api/admin/users', { method: 'POST', body: { name: 'Sara', phone: '0589990000', role: 'support' } });
+  assert.equal(added.status, 200);
+  const sara = client();
+  assert.equal((await sara('/api/auth/login', { method: 'POST', body: { phone: '0589990000', password: added.data.password } })).status, 200);
+  const seen = (await sara(`/api/admin/customers/${me.id}`)).data;
+  assert.equal(seen.customer.paid, undefined);
+  assert.equal(seen.orders[0].total, undefined);
+  assert.equal((await sara(`/api/admin/customers/${me.id}`, { method: 'PATCH', body: { phone: '0581112222' } })).status, 403);
+  assert.equal((await sara('/api/admin/users')).status, 403);
+  assert.equal((await customer('/api/admin/customers')).status, 403);
+  const id = (await sara('/api/site')).data.user.id;
+  await admin(`/api/admin/users/${id}/signout`, { method: 'POST', body: {} });
+  assert.equal((await sara('/api/admin/customers')).status, 401);
+});

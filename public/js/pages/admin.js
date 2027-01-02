@@ -10,6 +10,8 @@ import { pricingPage } from '../admin/pricing.js';
 import { contentPage } from '../admin/content.js';
 import { boardPage, calendarPage } from '../admin/studio.js';
 import { jobPage } from '../admin/job.js';
+import { customersPage, customerPage } from '../admin/customers.js';
+import { kindFilter, preferences, bindPreferences, KINDS } from '../notice-prefs.js';
 
 const ROLES = { owner: 'Super Admin', orders: 'Order Manager', finance: 'Finance', support: 'Customer Support', designer: 'Designer' };
 const roleOf = (u) => (u.role === 'admin' ? u.staff_role || 'owner' : 'customer');
@@ -29,13 +31,15 @@ export async function admin(root, [tab = 'dashboard', id]) {
   // A page that does not exist, or that this role may not open, leads back to the first screen.
   if (!section || !may(section[3])) return go('/admin', { replace: true });
   state.roleName = ROLES[user().staffRole];
-  if (id && tab !== 'orders') return go('/admin', { replace: true });
-  const { content, actions } = shell(key, id && `BB-${1000 + Number(id)}`);
+  if (id && !['orders', 'customers'].includes(tab)) return go('/admin', { replace: true });
+  const { content, actions } = shell(key, id && (key === 'customers' ? 'Customer' : `BB-${1000 + Number(id)}`));
   // The overview brings this figure with it.
   if (key !== 'overview' && may('orders.view')) api('/admin/overview?range=today').then((data) => pendingBadge(data.counts.pending)).catch(() => {});
   try {
     if (key === 'overview') await overviewPage(content, actions);
+    else if (id && key === 'customers') await customerPage(content, id);
     else if (id) await (may('orders.view') ? orderPage : jobPage)(content, id);
+    else if (key === 'customers') await customersPage(content, actions);
     else if (key === 'production') await boardPage(content, actions);
     else if (key === 'calendar') await calendarPage(content, actions);
     else if (key === 'transactions') await transactionsPage(content, actions);
@@ -60,7 +64,13 @@ async function usersTab(body) {
       <div><dt>Finance</dt><dd>Reads orders and money; records payments</dd></div>
       <div><dt>Customer Support</dt><dd>Reads orders and customer details; no money</dd></div>
       <div><dt>Designer</dt><dd>Only the orders assigned to them: requirements, production and files; no money or contact details</dd></div>
-    </dl><p>To add a team member, ask them to create an account, then choose their role here.</p></details>
+    </dl><p>Give someone who already has an account a role in the list below, or add a new team member.</p></details>
+    <details class="glass card"><summary>Add a team member</summary>
+      <form data-invite><div class="fields">
+        <label>Name<input name="name" required maxlength="80"></label>
+        <label>Mobile number<input name="phone" type="tel" required dir="ltr" placeholder="05X XXX XXXX"></label>
+        <label>Role<select name="role" required><option value="">Choose a role</option>${Object.entries(ROLES).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></label>
+      </div><button class="btn small">Create account</button></form></details>
     <label class="search">Search accounts<input type="search" placeholder="Name, email or number"></label>
     <div class="glass card table-wrap"><table>
       <thead><tr><th>Name</th><th>Email or mobile</th><th>Joined</th><th>Orders</th><th>Role</th><th>Access</th></tr></thead>
@@ -71,9 +81,38 @@ async function usersTab(body) {
             <td><select data-role aria-label="Role">${[['customer', 'Customer'], ...Object.entries(ROLES)].map(([k, v]) => html`
               <option value="${k}" ${k === roleOf(u) ? 'selected' : ''}>${v}</option>`)}</select></td>
             <td><button class="btn small ${u.blocked ? 'light' : 'danger'}" data-block="${!u.blocked}">${u.blocked ? 'Unblock' : 'Block'}</button>
-              ${u.can_reset ? html`<button class="btn small light" data-reset>New password</button>` : ''}</td>`}
+              ${u.can_reset ? html`<button class="btn small light" data-reset>New password</button>` : ''}
+              <button class="btn small light" data-out>Sign out everywhere</button>
+              ${u.role === 'admin' && html`<button class="btn small light" data-activity>Activity</button>`}</td>`}
         </tr>`)}</tbody>
-    </table></div>`);
+    </table></div>
+    <div data-history></div>`);
+  body.querySelector('[data-invite]').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.target;
+    busy(form.querySelector('button'), async () => {
+      const { password } = await api('/admin/users', { method: 'POST', body: Object.fromEntries(new FormData(form)) });
+      prompt(t('Send this temporary password to your team member. It is shown only once.'), password);
+      reload();
+    });
+  });
+  body.querySelectorAll('[data-out]').forEach((b) => b.addEventListener('click', () => {
+    if (!confirm(t('Sign this account out on every device?'))) return;
+    busy(b, async () => {
+      await api(`/admin/users/${b.closest('tr').dataset.id}/signout`, { method: 'POST', body: {} });
+      toast('Signed out.');
+    });
+  }));
+  body.querySelectorAll('[data-activity]').forEach((b) => b.addEventListener('click', () => busy(b, async () => {
+    const row = b.closest('tr');
+    const { activity } = await api(`/admin/users/${row.dataset.id}/activity`);
+    const box = body.querySelector('[data-history]');
+    box.innerHTML = String(html`<section class="adm-panel"><h2>Account activity</h2>
+      <p translate="no">${row.cells[0].textContent.trim()}</p>
+      ${activity.length ? html`<ul class="adm-list">${activity.map((a) => html`<li><div><span><b>${a.action}</b><small>${a.detail}</small></span><em>${when(a.created_at)}</em></div></li>`)}</ul>`
+        : html`<p class="adm-empty">Nothing recorded yet.</p>`}</section>`);
+    box.scrollIntoView({ block: 'nearest' });
+  })));
   const search = body.querySelector('[type=search]');
   const filter = () => {
     const q = search.value.toLowerCase();
@@ -115,7 +154,7 @@ function saveSettings(form, changes) {
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function settingsTab(body) {
-  const { whatsapp, instagram, daysOff } = state.site;
+  const { whatsapp, instagram, daysOff, reminderDays } = state.site;
   body.innerHTML = String(html`
     <form class="glass card">
       <h2 class="h3">Contact and policies</h2>
@@ -123,6 +162,7 @@ function settingsTab(body) {
         <label>WhatsApp number<input name="whatsapp" type="tel" required value="+${whatsapp}"></label>
         <label>Instagram link<input name="instagram" type="url" required value="${instagram}"></label>
         <label class="wide">Refund and cancellation policy (shown to customers before they pay)<textarea name="refundPolicy" rows="4" maxlength="2000">${state.site.refundPolicy}</textarea></label>
+        <label>Remind the team this many days before a delivery (0 turns it off)<input name="reminderDays" type="number" min="0" max="30" required value="${reminderDays}"></label>
         <label class="wide">Closed dates, one per line as DD-MM-YYYY (customers cannot choose them)<textarea name="closed" rows="4" dir="ltr">${daysOff.dates.map(showDate).join('\n')}</textarea></label>
         <fieldset class="wide adm-weekdays"><legend>Closed every week on</legend>
           ${WEEKDAYS.map((name, i) => html`<label class="check"><input type="checkbox" name="weekday" value="${i}" ${daysOff.weekdays.includes(i) ? 'checked' : ''}> ${name}</label>`)}
@@ -153,12 +193,17 @@ async function noticesTab(body) {
         <button class="btn small">Send notification</button>
       </form></details>`}
     <div class="adm-filter">
+      ${kindFilter(items)}
       <button type="button" class="btn small light" data-unread aria-pressed="false">Unread only</button>
       <button type="button" class="btn small light" data-all>Mark all as read</button>
     </div>
-    <div class="adm-panel" data-list></div>`);
+    <div class="adm-panel" data-list></div>
+    ${preferences(Object.keys(KINDS).filter((k) => k !== 'announcements'), 'adm-panel')}`);
+  bindPreferences(body);
+  let kind = '';
+  body.querySelector('[data-kind]')?.addEventListener('change', (event) => { kind = event.target.value; draw(); });
   const draw = () => {
-    const list = items.filter((n) => !unreadOnly || !n.read);
+    const list = items.filter((n) => (!unreadOnly || !n.read) && (!kind || n.category === kind));
     body.querySelector('[data-list]').innerHTML = String(list.length
       ? html`<ul class="adm-list">${list.map((n) => html`
         <li><a href="${n.link}" data-note="${n.id}"><span><b>${n.title}</b><small>${n.body}</small></span><em>${!n.read && html`<span class="status pending">Unread</span><br>`}${when(n.created_at)}</em></a></li>`)}</ul>`

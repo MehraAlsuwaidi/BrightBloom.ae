@@ -10,6 +10,7 @@ import { createStorage } from './storage.js';
 import { createUploads, REFERENCE_RULES } from './uploads.js';
 import { adminRoutes } from './admin.js';
 import { can, permissions, staffRole } from './permissions.js';
+import { mutable, remind } from './notices.js';
 import { downloadable, paidInFull } from '../public/js/stages.js';
 import { createWorkflow } from './workflow.js';
 
@@ -94,11 +95,11 @@ export function createApp(config) {
 
   const publicUser = (u) => u && {
     id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, hasPassword: Boolean(u.password_hash),
-    staffRole: staffRole(u), permissions: permissions(u),
+    staffRole: staffRole(u), permissions: permissions(u), muted: (u.muted || '').split(',').filter(Boolean),
   };
 
   api.get('/site', async (req, res) => {
-    const [{ prices, packages, daysOff, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
+    const [{ prices, packages, daysOff, reminderDays, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
       db.settings(),
       db.all('SELECT id, word, subtitle, media FROM slides WHERE active = 1 ORDER BY sort, id'),
       db.all('SELECT id, title, description, category, featured, media FROM works WHERE active = 1 ORDER BY featured DESC, sort, id'),
@@ -107,7 +108,7 @@ export function createApp(config) {
     ]);
     res.json({
       user: publicUser(req.user),
-      prices, packages, daysOff, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
+      prices, packages, daysOff, reminderDays, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
       googleClientId: config.googleClientId,
       demo: config.demo,
       slides, works, products, faqs,
@@ -176,14 +177,21 @@ export function createApp(config) {
   });
 
   api.patch('/me', signedIn, async (req, res) => {
-    const name = String(req.body.name || '').trim().slice(0, 80);
-    if (!name) throw new HttpError(400, 'Enter your name.');
-    await db.update('users', req.user.id, { name });
-    res.json({ user: publicUser({ ...req.user, name }) });
+    const changes = {};
+    if (req.body.name !== undefined || req.body.muted === undefined) {
+      changes.name = String(req.body.name || '').trim().slice(0, 80);
+      if (!changes.name) throw new HttpError(400, 'Enter your name.');
+    }
+    if (req.body.muted !== undefined) {
+      changes.muted = [req.body.muted].flat().filter((c) => mutable(req.user).includes(c)).join(',');
+    }
+    await db.update('users', req.user.id, changes);
+    res.json({ user: publicUser({ ...req.user, ...changes }) });
   });
 
   // ---------- Notifications ----------
   api.get('/notifications', signedIn, async (req, res) => {
+    if (req.user.role === 'admin') await remind(db, orders);
     const [items, { n }] = await Promise.all([
       db.all('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 100', req.user.id),
       db.get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read = 0', req.user.id),

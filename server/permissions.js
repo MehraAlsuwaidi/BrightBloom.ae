@@ -7,12 +7,12 @@ export const STAFF_ROLES = {
   designer: 'Designer',
 };
 
-const ALL = ['orders.view', 'orders.manage', 'orders.produce', 'money.view', 'money.record', 'content', 'settings', 'accounts', 'notify'];
+const ALL = ['orders.view', 'orders.manage', 'orders.produce', 'customers.view', 'customers.manage', 'money.view', 'money.record', 'content', 'settings', 'accounts', 'notify'];
 const GRANTS = {
   owner: ALL,
-  orders: ['orders.view', 'orders.manage', 'orders.produce', 'money.view'],
-  finance: ['orders.view', 'money.view', 'money.record'],
-  support: ['orders.view'],
+  orders: ['orders.view', 'orders.manage', 'orders.produce', 'customers.view', 'customers.manage', 'money.view'],
+  finance: ['orders.view', 'customers.view', 'money.view', 'money.record'],
+  support: ['orders.view', 'customers.view', 'customers.manage'],
   // Only the orders given to them, and only what is needed to make the design.
   designer: ['orders.produce'],
 };

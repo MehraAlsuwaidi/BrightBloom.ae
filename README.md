@@ -82,6 +82,10 @@ Upload a preview for the customer to approve; pictures are watermarked, videos a
 mark the design completed, then **Release** it. The customer can download once it is released and paid in full.
 Closed dates are set under **Admin → Settings**.
 
+**Customers and team.** **Admin → Customers** lists customers with their orders, notes and messages.
+**Accounts & Permissions** adds team members with a temporary password. The team is reminded of close and late
+deliveries inside the app; customers can switch off announcements but not updates about their own orders.
+
 A download unlocks only when the order is paid. For cash or bank transfer, use **Mark AED … as received**. Staff roles are set under **Admin → Accounts & Permissions**; addresses in `ADMIN_EMAILS` are always Super Admin.
 Ready-made designs skip approval.
 

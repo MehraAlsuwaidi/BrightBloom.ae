@@ -1167,3 +1167,7 @@ label.pay-accept { display: flex; align-items: flex-start; gap: 10px; margin: 12
 
 .tier-price s, .price-big s, .buy s { font-size: 0.65em; opacity: 0.65; font-weight: 400; }
 .tier-desc { margin: 0; font-size: 0.85em; }
+
+.prefs { display: flex; flex-wrap: wrap; gap: 8px 18px; border: 0; padding: 0; margin: 10px 0 0; }
+.notices li[hidden] { display: none; }
+.prefs legend { font-size: 0.95rem; font-weight: 600; padding: 0; margin-bottom: 6px; }

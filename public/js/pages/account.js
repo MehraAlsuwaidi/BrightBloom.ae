@@ -1,4 +1,5 @@
 import { html, state, user, api, uploadFile, busy, toast, go, aed, when, needSignIn, refreshSite } from '../core.js';
+import { kindFilter, preferences, bindPreferences } from '../notice-prefs.js';
 import { APPROVAL, PRODUCTION } from '../stages.js';
 import { showDate, paymentTerms } from '../pricing.js';
 import { payBox, bindPayBoxes } from '../pay-box.js';
@@ -165,14 +166,20 @@ export async function notifications(root) {
     <section class="section narrow">
       <div class="section-head"><h1>Notifications</h1>
         ${unread > 0 && html`<button class="btn small light" data-all>Mark all as read</button>`}</div>
+      ${kindFilter(items)}
       ${!items.length && html`<p class="empty glass">Nothing here yet. Updates about your orders will appear here.</p>`}
       <ul class="notices">
         ${items.map((n) => html`
-          <li class="glass ${n.read ? '' : 'unread'}">
+          <li class="glass ${n.read ? '' : 'unread'}" data-cat="${n.category}">
             <a href="${n.link}" data-note="${n.id}"><b>${n.title}</b><span>${n.body}</span><time>${when(n.created_at)}</time></a>
           </li>`)}
       </ul>
+      ${preferences(['announcements'], 'glass card')}
     </section>`);
+  bindPreferences(root);
+  root.querySelector('[data-kind]')?.addEventListener('change', (event) => {
+    root.querySelectorAll('[data-cat]').forEach((li) => { li.hidden = Boolean(event.target.value) && li.dataset.cat !== event.target.value; });
+  });
   root.querySelectorAll('[data-note]').forEach((a) => a.addEventListener('click', () => {
     api('/notifications/read', { method: 'POST', body: { id: Number(a.dataset.note) } }).catch(() => {});
   }));

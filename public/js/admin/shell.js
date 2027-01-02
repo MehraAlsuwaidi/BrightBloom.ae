@@ -9,6 +9,7 @@ const svg = (path) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="tr
 const EXTRA = {
   approvals: svg('M9 12l2 2 4-4M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6l8-3Z'),
   transactions: svg('M4 7h16v11H4V7Zm0 4h16M7 15h3'),
+  customers: svg('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0z'),
   production: svg('M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v11h-4z'),
   calendar: svg('M5 5h14v15H5zM5 10h14M8 3v4m8-4v4'),
   pricing: svg('M4 11V4h7l9 9-7 7-9-9Zm4-3h.01'),
@@ -34,6 +35,7 @@ export const SECTIONS = [
     ['faqs', 'FAQs', 'faqs', 'content'],
   ]],
   ['Management', [
+    ['customers', 'Customers', 'customers', 'customers.view'],
     ['users', 'Accounts & Permissions', 'users', 'accounts'],
     ['notifications', 'Notifications', 'bell', ['orders.view', 'orders.produce']],
     ['settings', 'Settings', 'settings', 'settings'],

@@ -1,5 +1,6 @@
 import { normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
+import { categoryOf } from './notices.js';
 import { can } from './permissions.js';
 import { paymentState, isConfirmed, summaryStatus, downloadable } from '../public/js/stages.js';
 import { quote, deliveryProblem, paymentPlan, termsFor, TERMS_VERSION, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
@@ -30,7 +31,13 @@ const planOf = (order, details = JSON.parse(order.details)) => {
 
 export function createOrders(db, ziina, uploads) {
   async function notify(userId, title, body, link = '/orders') {
-    await db.insert('notifications', { user_id: userId, title, body, link, created_at: now() });
+    const category = categoryOf(title);
+    const user = await db.get('SELECT muted FROM users WHERE id = ?', userId);
+    if (user?.muted.split(',').includes(category)) return;
+    // The same notice, still unread, is not sent twice.
+    if (await db.get('SELECT id FROM notifications WHERE user_id = ? AND title = ? AND body = ? AND link = ? AND read = 0',
+      userId, title, body, link)) return;
+    await db.insert('notifications', { user_id: userId, title, body, link, category, created_at: now() });
   }
 
   async function event(orderId, userId, type, summary, data = {}, internal = true) {
@@ -199,7 +206,12 @@ export function createOrders(db, ziina, uploads) {
       ['UPDATE payments SET state = ? WHERE intent_id = ?', [state, intentId]],
       ['UPDATE orders SET payment_failed = ? WHERE id = ?', [state === 'failed' ? 1 : 0, payment.order_id]],
     ]);
-    if (state === 'failed') await event(payment.order_id, null, 'payment', 'A payment failed', { amount: payment.amount / 100 }, false);
+    if (state === 'failed') {
+      await event(payment.order_id, null, 'payment', 'A payment failed', { amount: payment.amount / 100 }, false);
+      const order = await db.get('SELECT id, user_id, name FROM orders WHERE id = ?', payment.order_id);
+      await notify(order.user_id, 'Payment did not go through', `Your payment for ${orderNumber(order.id)} was not completed. You can try again.`);
+      await notifyAdmins(`${orderNumber(order.id)}: payment failed`, `${order.name} could not complete a payment.`, order.id);
+    }
   }
 
   /** Records money given back. It does not send money: the refund itself is made in Ziina. */
@@ -218,6 +230,7 @@ export function createOrders(db, ziina, uploads) {
     ]);
     if (!won) throw new HttpError(409, 'The order changed. Refresh the page.');
     await event(order.id, staffId, 'refund', 'Recorded a refund', { amount: sum, message: why });
+    await notifyAdmins(`${orderNumber(order.id)}: refund recorded`, `AED ${sum} for ${order.name}.`, order.id);
     await notify(order.user_id, `Refund for ${orderNumber(order.id)}`, `A refund of ${money(sum)} has been recorded on your order.`);
   }
 
