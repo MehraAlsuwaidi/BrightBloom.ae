@@ -9,18 +9,22 @@ const svg = (path) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="tr
 const EXTRA = {
   approvals: svg('M9 12l2 2 4-4M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6l8-3Z'),
   transactions: svg('M4 7h16v11H4V7Zm0 4h16M7 15h3'),
+  production: svg('M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v11h-4z'),
+  calendar: svg('M5 5h14v15H5zM5 10h14M8 3v4m8-4v4'),
   pricing: svg('M4 11V4h7l9 9-7 7-9-9Zm4-3h.01'),
   search: svg('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4'),
   menu: svg('M4 7h16M4 12h16M4 17h16'),
 };
 const icon = (name) => EXTRA[name] || ICONS[name];
 
-/** key, label, icon, the permission that shows it. */
+/** key, label, icon, the permission that shows it (any one of a list). */
 export const SECTIONS = [
   ['Workspace', [
     ['overview', 'Overview', 'dashboard', 'orders.view'],
     ['orders', 'Orders', 'orders', 'orders.view'],
     ['approvals', 'Approvals', 'approvals', 'orders.manage'],
+    ['production', 'Production', 'production', 'orders.produce'],
+    ['calendar', 'Delivery Calendar', 'calendar', ['orders.view', 'orders.produce']],
     ['transactions', 'Transactions', 'transactions', 'money.view'],
   ]],
   ['Catalogue', [
@@ -31,11 +35,11 @@ export const SECTIONS = [
   ]],
   ['Management', [
     ['users', 'Accounts & Permissions', 'users', 'accounts'],
-    ['notifications', 'Notifications', 'bell', 'orders.view'],
+    ['notifications', 'Notifications', 'bell', ['orders.view', 'orders.produce']],
     ['settings', 'Settings', 'settings', 'settings'],
   ]],
 ];
-export const may = (permission) => Boolean(user()?.permissions?.includes(permission));
+export const may = (permission) => [permission].flat().some((p) => user()?.permissions?.includes(p));
 export const find = (key) => SECTIONS.flatMap(([, items]) => items).find(([k]) => k === key);
 export const hrefOf = (key) => (key === 'overview' ? '/admin' : `/admin/${key}`);
 
@@ -98,7 +102,7 @@ function build() {
     <div class="adm-main">
       <header class="adm-top">
         <button type="button" class="adm-icon" data-side aria-label="Show or hide the sidebar" aria-controls="adm-side">${EXTRA.menu}</button>
-        <div class="adm-search" role="search">
+        <div class="adm-search" role="search" ${!may('orders.view') && 'hidden'}>
           ${EXTRA.search}
           <input type="search" placeholder="Search orders, accounts, products" aria-label="Search the admin" autocomplete="off">
           <div class="adm-pop" data-pop="search" hidden></div>

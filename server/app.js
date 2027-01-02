@@ -10,6 +10,7 @@ import { createStorage } from './storage.js';
 import { createUploads, REFERENCE_RULES } from './uploads.js';
 import { adminRoutes } from './admin.js';
 import { can, permissions, staffRole } from './permissions.js';
+import { downloadable, paidInFull } from '../public/js/stages.js';
 import { createWorkflow } from './workflow.js';
 
 // Read this way, so Vercel knows to ship the file with the server.
@@ -97,7 +98,7 @@ export function createApp(config) {
   };
 
   api.get('/site', async (req, res) => {
-    const [{ prices, packages, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
+    const [{ prices, packages, daysOff, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
       db.settings(),
       db.all('SELECT id, word, subtitle, media FROM slides WHERE active = 1 ORDER BY sort, id'),
       db.all('SELECT id, title, description, category, featured, media FROM works WHERE active = 1 ORDER BY featured DESC, sort, id'),
@@ -106,7 +107,7 @@ export function createApp(config) {
     ]);
     res.json({
       user: publicUser(req.user),
-      prices, packages, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
+      prices, packages, daysOff, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
       googleClientId: config.googleClientId,
       demo: config.demo,
       slides, works, products, faqs,
@@ -236,7 +237,7 @@ export function createApp(config) {
     const rows = await db.all('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', req.user.id);
     const list = await Promise.all(rows.map(orders.view));
     // Who in the studio has the order is not the customer's business.
-    res.json({ orders: list.map(({ assigned_to: _, ...order }) => order) });
+    res.json({ orders: list.map(({ assigned_to: _, due_date: __, ...order }) => order) });
   });
 
   // Only the person who placed an order can accept its quotation or answer for it.
@@ -249,6 +250,11 @@ export function createApp(config) {
     await flow.accept(await myOrder(req), req.user.id, req.body.version);
     res.json({ order: await orderById(Number(req.params.id)) });
   });
+  api.post('/orders/:id/preview', signedIn, async (req, res) => {
+    await flow.previewReply((await myOrder(req)).id, req.user, req.body);
+    res.json({ ok: true });
+  });
+
   api.post('/orders/:id/reply', signedIn, async (req, res) => {
     const order = await myOrder(req);
     await flow.reply(order, req.user.id, req.body, () => uploads.claim(req.user, req.body.references, 'reference', 6));
@@ -279,16 +285,23 @@ export function createApp(config) {
   });
 
   api.get('/files/:id', signedIn, async (req, res) => {
-    const file = await db.get(`SELECT f.*, o.user_id, o.payment_status, o.refunded, o.total FROM order_files f
-      JOIN orders o ON o.id = f.order_id WHERE f.id = ?`, Number(req.params.id) || 0);
+    const file = await db.get(`SELECT f.*, o.user_id, o.payment_status, o.refunded, o.total, o.kind AS order_kind,
+      o.released_at, o.production_status, o.assigned_to FROM order_files f JOIN orders o ON o.id = f.order_id
+      WHERE f.id = ?`, Number(req.params.id) || 0);
     const own = file?.user_id === req.user.id;
-    if (!file || (!own && !can(req.user, 'orders.view'))) throw new HttpError(404, 'File not found.');
-    // Finished files go to the buyer once paid, and to the staff who handle them.
-    if (file.kind === 'delivery' && !can(req.user, 'orders.manage')) {
+    // A designer reaches the files of the orders given to them, and no others.
+    const making = Boolean(file) && file.assigned_to === req.user.id && can(req.user, 'orders.produce');
+    const staff = can(req.user, 'orders.manage') || making;
+    if (!file || (!own && !staff && !can(req.user, 'orders.view'))) throw new HttpError(404, 'File not found.');
+    // Finished files go to the buyer once paid and released, and to the staff who handle them.
+    if (file.kind === 'delivery' && !staff) {
       if (!own) throw new HttpError(404, 'File not found.');
-      if (file.payment_status !== 'paid' || file.refunded >= file.total) throw new HttpError(402, 'Pay for this order to download the file.');
+      if (!downloadable({ ...file, kind: file.order_kind })) {
+        throw new HttpError(402, paidInFull(file) ? 'These files have not been released yet.' : 'Pay for this order to download the file.');
+      }
+      await db.insert('downloads', { order_id: file.order_id, user_id: req.user.id, name: file.name, created_at: new Date().toISOString() });
     }
-    await storage.download(res, file.file, file.name);
+    await storage.download(res, file.file, file.name, { inline: file.kind === 'preview' });
   });
 
   api.use('/admin', signedIn, adminRoutes({ db, orders, uploads, storage }));

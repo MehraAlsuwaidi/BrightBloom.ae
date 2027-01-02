@@ -23,7 +23,7 @@ export async function myOrders(root) {
       ${!orders.length && html`<div class="empty glass"><p>You have no orders yet.</p><a class="btn" href="/order">Order now</a></div>`}
       ${orders.map((o) => {
         const pay = o.payment;
-        const [chip, tone] = o.released ? ['Paid', 'completed'] : pay.paid ? ['Part paid', 'approved'] : ['Not paid', 'on_hold'];
+        const [chip, tone] = o.payment_status === 'paid' ? ['Paid', 'completed'] : pay.paid ? ['Part paid', 'approved'] : ['Not paid', 'on_hold'];
         return html`
         <article class="glass card order-card">
           <header><h2 class="h3">${o.number}, ${o.details.title}</h2><span class="status ${o.status}">${
@@ -31,7 +31,7 @@ export async function myOrders(root) {
           <p>${when(o.created_at)}${o.details.occasion && `, ${o.details.occasion}`}</p>
           ${o.confirmed && !['completed', 'cancelled', 'on_hold'].includes(o.status) && html`<p>${PRODUCTION[o.production_status]}</p>`}
           <p class="price-big">${aed(o.total)} <span class="status ${tone}">${chip}</span></p>
-          ${!o.released && pay.paid > 0 && html`<p>${`Paid ${aed(pay.paid)}, remaining ${aed(pay.remaining)}`}</p>`}
+          ${o.payment_status !== 'paid' && pay.paid > 0 && html`<p>${`Paid ${aed(pay.paid)}, remaining ${aed(pay.remaining)}`}</p>`}
           ${o.refunded > 0 && html`<p>${`Refunded ${aed(o.refunded)}`}</p>`}
           ${o.payment_failed && pay.due ? html`<p class="terms">Your last payment did not go through. You can try again.</p>` : ''}
           ${o.admin_note && html`<p class="note">${o.admin_note}</p>`}
@@ -51,6 +51,20 @@ export async function myOrders(root) {
           ${o.kind !== 'product' && !pay.paid && o.status === 'pending' && html`<p class="terms">${paymentTerms(o.total, pay.express)}</p>`}
           ${o.confirmed && o.status === 'approved' && pay.remaining > 0 && html`<p class="terms">${`Your order is confirmed. The remaining ${aed(pay.remaining)} is due when your design is ready.`}</p>`}
           ${pay.due > 0 && payBox(o)}
+          ${o.previews.length > 0 && !o.released && html`
+            <div class="terms">
+              <p>${o.preview_answer === 'approved' ? 'You approved the preview.' : o.production_status === 'preview_ready'
+                ? 'Your preview is ready. Approve it or ask for changes.' : 'Your preview'}</p>
+              <a class="btn small light" href="/api/files/${o.previews.at(-1).id}" target="_blank" rel="noopener">View preview</a>
+              ${o.production_status === 'preview_ready' && !o.preview_answer && html`
+                <form class="stack" data-preview-reply="${o.id}">
+                  <button class="btn small" name="action" value="approve" formnovalidate>Approve preview</button>
+                  <label>What would you like changed?<textarea name="text" rows="3" maxlength="2000" required></textarea></label>
+                  <button class="btn small light" name="action" value="changes">Ask for changes</button>
+                </form>`}
+            </div>`}
+          ${o.kind !== 'product' && o.payment_status === 'paid' && !o.released && !['cancelled', 'declined'].includes(o.status)
+            && html`<p class="terms">Your files will be here once your design is completed and released.</p>`}
           <div class="actions">
             ${o.released && o.deliveries.map((f) => html`<a class="btn small" href="/api/files/${f.id}" download>Download ${f.name}</a>`)}
             <a class="btn small light" target="_blank" rel="noopener" href="https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi, I have a question about order ${o.number}.`)}">Ask about this order</a>
@@ -65,6 +79,15 @@ export async function myOrders(root) {
     toast('Quotation accepted.');
     dispatchEvent(new Event('bb:route'));
   })));
+  root.querySelectorAll('[data-preview-reply]').forEach((form) => form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const action = event.submitter.value;
+    busy(event.submitter, async () => {
+      await api(`/orders/${form.dataset.previewReply}/preview`, { method: 'POST', body: { action, text: form.text.value } });
+      toast(action === 'approve' ? 'Preview approved.' : 'Reply sent.');
+      dispatchEvent(new Event('bb:route'));
+    });
+  }));
   root.querySelectorAll('[data-reply]').forEach((form) => form.addEventListener('submit', (event) => {
     event.preventDefault();
     busy(form.querySelector('button'), async () => {
@@ -165,11 +188,11 @@ export async function paymentReturn(root) {
   const id = Number(new URLSearchParams(location.search).get('order'));
   const { order } = await api(`/orders/${id}/verify`, { method: 'POST' });
   // Confirmed: paid in full, or the deposit is in and nothing more is due yet.
-  const ok = order.released || (order.payment.paid > 0 && !order.payment.due);
+  const ok = order.payment_status === 'paid' || (order.payment.paid > 0 && !order.payment.due);
   root.innerHTML = String(html`
     <section class="section narrow result glass">
       <h1>${ok ? 'Payment received' : order.payment_failed ? 'Payment did not go through' : 'Payment not confirmed'}</h1>
-      <p>${order.released ? `Thank you. ${order.number} is paid.`
+      <p>${order.payment_status === 'paid' ? `Thank you. ${order.number} is paid.`
         : ok ? `Thank you. ${order.number} is confirmed. The remaining ${aed(order.payment.remaining)} is due when your design is ready.`
           : `We have not received a payment for ${order.number}. If money left your account, check again in a minute before paying again.`}</p>
       <div class="actions">

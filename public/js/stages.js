@@ -33,3 +33,8 @@ export function paymentState(order, payment) {
 /** Approved, and the money asked for up front has arrived. */
 export const isConfirmed = (order, payment) =>
   order.approval_status === 'approved' && order.production_status !== 'cancelled' && payment.paid >= payment.deposit;
+
+export const paidInFull = (order) => order.payment_status === 'paid' && (order.refunded || 0) < order.total;
+/** May the customer download? Paid in full, and for made-to-order work also finished and released. */
+export const downloadable = (order) => paidInFull(order)
+  && (order.kind === 'product' || Boolean(order.released_at && FINISHED.includes(order.production_status)));

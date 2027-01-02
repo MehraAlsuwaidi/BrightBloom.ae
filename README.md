@@ -77,6 +77,11 @@ figures and the download lock stay right. Add your refund and cancellation polic
 Orders already placed keep their prices. **Admin → Products**: only published designs are on the site. A design that
 has orders can be archived, not deleted.
 
+**Making an order.** Assign it to a designer (a team member with the Designer role sees only their own orders).
+Upload a preview for the customer to approve; pictures are watermarked, videos are not. Upload the finished file,
+mark the design completed, then **Release** it. The customer can download once it is released and paid in full.
+Closed dates are set under **Admin → Settings**.
+
 A download unlocks only when the order is paid. For cash or bank transfer, use **Mark AED … as received**. Staff roles are set under **Admin → Accounts & Permissions**; addresses in `ADMIN_EMAILS` are always Super Admin.
 Ready-made designs skip approval.
 

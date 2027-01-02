@@ -78,14 +78,14 @@ export function createStorage(config) {
     },
 
     /** Send a private file to someone who has already been checked. */
-    async download(res, key, name) {
+    async download(res, key, name, { inline = false } = {}) {
       if (blob) {
         const validUntil = Date.now() + 5 * MINUTE;
         const token = await issueSignedToken({ ...storeFor(key), pathname: key, operations: ['get'], validUntil });
         const { presignedUrl } = await presignUrl(token, { operation: 'get', pathname: key, access: 'private', validUntil });
-        return res.redirect(302, getDownloadUrl(presignedUrl));
+        return res.redirect(302, inline ? presignedUrl : getDownloadUrl(presignedUrl));
       }
-      return res.download(local(key), name);
+      return inline ? res.sendFile(path.resolve(local(key))) : res.download(local(key), name);
     },
 
     /** Delete a public file the site no longer shows. Sample artwork is left alone. */

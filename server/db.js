@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE TABLE IF NOT EXISTS transactions (
   id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, amount INTEGER NOT NULL, method TEXT NOT NULL,
   reference TEXT UNIQUE, recorded_by INTEGER, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS downloads (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, user_id INTEGER NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
   order_id INTEGER, created_at TEXT NOT NULL);
@@ -73,6 +75,8 @@ const ADDED = [
   ['products', 'promo_price', 'INTEGER NOT NULL DEFAULT 0'], ['products', 'needs', "TEXT NOT NULL DEFAULT ''"],
   ['products', 'featured', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'category', "TEXT NOT NULL DEFAULT ''"],
   ['works', 'featured', 'INTEGER NOT NULL DEFAULT 0'],
+  ['orders', 'due_date', "TEXT NOT NULL DEFAULT ''"], ['orders', 'released_at', "TEXT NOT NULL DEFAULT ''"],
+  ['orders', 'preview_answer', "TEXT NOT NULL DEFAULT ''"],
   ['users', 'password_hash', 'TEXT'], ['users', 'staff_role', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
@@ -83,6 +87,27 @@ async function addColumns(client) {
     } catch (error) {
       if (!/duplicate column/i.test(error.message)) throw error;
     }
+  }
+}
+
+/**
+ * Files became downloadable only once released. Orders whose files customers could already reach, or were
+ * waiting only on payment for, are released once so that nobody loses a download.
+ */
+async function releaseEarlierFiles(client) {
+  const tx = await client.transaction('write');
+  try {
+    const claimed = await tx.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('released-2027', 'true')");
+    if (claimed.rowsAffected) {
+      const withFiles = "kind != 'product' AND id IN (SELECT order_id FROM order_files WHERE kind = 'delivery')";
+      await tx.execute(`UPDATE orders SET production_status = 'ready', status = 'completed' WHERE ${withFiles}
+        AND payment_status = 'paid' AND production_status IN ('queued', 'in_production', 'preview_ready', 'revising')`);
+      await tx.execute(`UPDATE orders SET released_at = updated_at WHERE ${withFiles} AND released_at = ''
+        AND production_status IN ('design_completed', 'ready', 'delivered', 'completed')`);
+    }
+    await tx.commit();
+  } finally {
+    tx.close();
   }
 }
 
@@ -163,6 +188,7 @@ export const DEFAULT_SETTINGS = {
   instagram: 'https://www.instagram.com/brightbloom.ae/',
   refundPolicy: '',
   packages: DEFAULT_PACKAGES,
+  daysOff: { dates: [], weekdays: [] },
 };
 
 /** Turso in production; a file on this computer otherwise. Both speak SQLite. */
@@ -232,6 +258,7 @@ export function openDb(config) {
         await newPaymentAnswer(connect());
         await openLedger(connect());
         await splitStatuses(connect());
+        await releaseEarlierFiles(connect());
       })().catch((error) => { starting = null; throw error; });
       return starting;
     },

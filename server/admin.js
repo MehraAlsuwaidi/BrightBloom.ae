@@ -28,7 +28,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     next();
   });
   const needs = (permission) => (req, res, next) => {
-    if (!can(req.user, permission)) throw new HttpError(403, 'Your role does not allow this.');
+    if (![permission].flat().some((p) => can(req.user, p))) throw new HttpError(403, 'Your role does not allow this.');
     next();
   };
   const audit = (req, action, detail = '', orderId = null) => db.insert('audit_log',
@@ -118,6 +118,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
       .filter((row) => JSON.parse(row.details).neededBy === due).length : 0;
     res.json({
       order: forStaff(req.user, view), customer, staff, sameDay, transactions: ledger,
+      downloads: await db.all('SELECT name, created_at FROM downloads WHERE order_id = ? ORDER BY id DESC LIMIT 50', order.id),
       // Without sight of money, the history keeps what happened and leaves out the sums.
       events: events.map((e) => {
         const data = JSON.parse(e.data);
@@ -137,9 +138,82 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     return { approve: 'Approved a request', revision: 'Asked for changes', hold: 'Put a request on hold', decline: 'Declined a request', reopen: 'Reopened a request' }[req.body.action];
   });
   act('quotation', 'orders.manage', async (id, req) => { await flow.quotation(id, req.user.id, req.body); return 'Updated a quotation'; });
-  act('production', 'orders.manage', async (id, req) => { await flow.production(id, req.user.id, req.body); return 'Changed a production stage'; });
-  act('note', 'orders.manage', async (id, req) => { await flow.note(id, req.user.id, req.body.text); return 'Added an internal note'; });
+  // Designers work only on the orders given to them; managers on any.
+  const DESIGNER_STAGES = ['in_production', 'preview_ready', 'revising', 'design_completed'];
+  const produce = (path, run) => router.post(`/orders/:id/${path}`, needs('orders.produce'), async (req, res) => {
+    const order = await findOrder(req.params.id);
+    mine(req.user, order);
+    const label = await run(order, req);
+    await audit(req, label, `BB-${1000 + order.id}`, order.id);
+    res.json({ ok: true });
+  });
+  const mine = (user, order) => {
+    if (!can(user, 'orders.manage') && order.assigned_to !== user.id) throw new HttpError(404, 'Order not found.');
+  };
+  produce('production', async (order, req) => {
+    if (!can(req.user, 'orders.manage')) {
+      if (!DESIGNER_STAGES.includes(req.body.stage)) throw new HttpError(403, 'Your role does not allow this.');
+      if (!DESIGNER_STAGES.includes(order.production_status) && order.production_status !== 'queued') {
+        throw new HttpError(403, 'Your role does not allow this.');
+      }
+    }
+    await flow.production(order.id, req.user.id, req.body);
+    return 'Changed a production stage';
+  });
+  produce('preview', async (order, req) => {
+    const [file] = await uploads.claim(req.user, req.body.key, 'preview');
+    if (!file) throw new HttpError(400, 'Choose a preview.');
+    await flow.addPreview(order.id, req.user.id, file);
+    return 'Uploaded a preview';
+  });
+  router.delete('/orders/:id/files/:file', needs('orders.manage'), async (req, res) => {
+    const order = await findOrder(req.params.id);
+    const file = await db.get("SELECT * FROM order_files WHERE id = ? AND order_id = ? AND kind IN ('preview', 'delivery')",
+      Number(req.params.file) || 0, order.id);
+    if (!file) throw new HttpError(404, 'File not found.');
+    await db.run('DELETE FROM order_files WHERE id = ?', file.id);
+    await audit(req, 'Removed a file from an order', `BB-${1000 + order.id}: ${file.name}`, order.id);
+    res.json({ ok: true });
+  });
+
+  // ---------- The studio's work: board, calendar and a designer's job sheet ----------
+  router.get('/schedule', needs(['orders.view', 'orders.produce']), async (req, res) => {
+    const all = can(req.user, 'orders.view');
+    const list = (await allOrders()).filter((o) => o.approval_status !== 'declined' && o.production_status !== 'cancelled'
+      && (all || o.assigned_to === req.user.id));
+    const staff = (await staffList()).map(({ id, name, email, phone }) => ({ id, name: name || (all ? email || phone : 'Team member') }));
+    res.json({
+      staff, daysOff: (await db.settings()).daysOff,
+      jobs: list.map((o) => ({
+        id: o.id, number: o.number, name: o.name, title: o.details.title, neededBy: o.details.neededBy || '',
+        requestedDate: o.details.requestedDate || '', express: o.payment.express, approval: o.approval_status,
+        production: o.production_status, confirmed: o.confirmed, assigned: o.assigned_to, due: o.due_date,
+      })),
+    });
+  });
+
+  router.get('/jobs/:id', needs('orders.produce'), async (req, res) => {
+    const row = await findOrder(req.params.id);
+    mine(req.user, row);
+    const o = await orders.view(row);
+    const events = await db.all(`SELECT e.type, e.summary, e.data, e.created_at, u.name FROM order_events e
+      LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = ?
+      AND e.type IN ('note', 'production', 'preview', 'preview_approved', 'revision_request', 'release', 'deadline') ORDER BY e.id DESC`, o.id);
+    const { title, occasion, characters, colours, brief, neededBy } = o.details;
+    res.json({
+      job: {
+        id: o.id, number: o.number, name: o.name, title, occasion, characters, colours, brief, neededBy, express: o.payment.express,
+        production_status: o.production_status, approval_status: o.approval_status, confirmed: o.confirmed, due_date: o.due_date,
+        released_at: o.released_at, preview_answer: o.preview_answer, references: o.references, previews: o.previews, deliveries: o.deliveries,
+      },
+      events: events.map((e) => ({ ...e, data: { message: JSON.parse(e.data).message } })),
+    });
+  });
+
+  produce('note', async (order, req) => { await flow.note(order.id, req.user.id, req.body.text); return 'Added an internal note'; });
   act('message', 'orders.manage', async (id, req) => { await flow.message(id, req.user.id, req.body.text); return 'Sent a message on an order'; });
+  act('release', 'orders.manage', async (id, req) => { await flow.release(id, req.user.id); return 'Released finished files'; });
+  act('deadline', 'orders.manage', async (id, req) => { await flow.deadline(id, req.user.id, req.body.date); return 'Set a studio deadline'; });
   act('assign', 'orders.manage', async (id, req) => { await flow.assign(id, req.user.id, req.body.userId); return 'Assigned an order'; });
 
   router.post('/assign', needs('orders.manage'), async (req, res) => {
@@ -173,15 +247,21 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     res.json({ ok: true });
   });
 
-  router.post('/orders/:id/delivery', needs('orders.manage'), async (req, res) => {
+  router.post('/orders/:id/delivery', needs('orders.produce'), async (req, res) => {
     const order = await findOrder(req.params.id);
+    mine(req.user, order);
+    // Once released, only a manager may add to what the customer downloads.
+    if (order.released_at && !can(req.user, 'orders.manage')) throw new HttpError(403, 'Your role does not allow this.');
     const [file] = await uploads.claim(req.user, req.body.key, 'delivery');
     if (!file) throw new HttpError(400, 'Choose a file to deliver.');
     await db.insert('order_files', { order_id: order.id, kind: 'delivery', file: file.key, name: file.name });
     await audit(req, 'Uploaded a finished file', `BB-${1000 + order.id}: ${file.name}`, order.id);
     await orders.event(order.id, req.user.id, 'file', `Uploaded ${file.name}`);
-    await orders.notify(order.user_id, `A file was added to BB-${1000 + order.id}`,
-      order.payment_status === 'paid' ? 'Download it from My orders.' : 'Pay for the order to download it.');
+    // Made-to-order files are announced when they are released.
+    if (order.kind === 'product') {
+      await orders.notify(order.user_id, `A file was added to BB-${1000 + order.id}`,
+        order.payment_status === 'paid' ? 'Download it from My orders.' : 'Pay for the order to download it.');
+    }
     res.json({ ok: true });
   });
 
@@ -248,6 +328,16 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     await db.setSetting('whatsapp', whatsapp);
     await db.setSetting('instagram', instagram);
     if (req.body.refundPolicy !== undefined) await db.setSetting('refundPolicy', String(req.body.refundPolicy).trim().slice(0, 2000));
+    if (req.body.daysOff !== undefined) {
+      const dates = (Array.isArray(req.body.daysOff.dates) ? req.body.daysOff.dates : []).map(String);
+      if (dates.length > 200 || dates.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) {
+        throw new HttpError(400, 'Write each closed date as DD-MM-YYYY.');
+      }
+      const weekdays = [...new Set((Array.isArray(req.body.daysOff.weekdays) ? req.body.daysOff.weekdays : []).map(Number))]
+        .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+      if (weekdays.length > 6) throw new HttpError(400, 'Leave at least one day of the week open.');
+      await db.setSetting('daysOff', { dates: [...new Set(dates)].sort(), weekdays });
+    }
     await audit(req, 'Changed contact or policy settings');
     res.json({ ok: true });
   });

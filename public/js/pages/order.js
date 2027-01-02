@@ -54,7 +54,7 @@ const phoneOk = (value) => /^(\+[1-9]\d{7,14}|00\d{8,16}|05\d{8}|5\d{8}|971\d{8,
 const megabytes = (n) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MB`;
 
 export function order(root) {
-  const { prices, packages, occasions, uploadRules } = state.site;
+  const { prices, packages, occasions, uploadRules, daysOff } = state.site;
   const PACKAGES = { ...Object.fromEntries(onSale(packages).map(([k, p]) => [k, { ...p, art: ART[k] }])), custom: CUSTOM };
   const includedIn = (plan) => packages[plan]?.characters ?? INCLUDED_CHARACTERS;
   const priceOf = (plan) => prices[plan] - (packages[plan]?.discount || 0);
@@ -283,7 +283,7 @@ export function order(root) {
     colours: d.colours,
     onChange: (list) => { d.colours = list; saveDraft({ ...d, step }); },
   });
-  const delivery = dateField($('[data-date-field]'), { fee: prices.express });
+  const delivery = dateField($('[data-date-field]'), { fee: prices.express, daysOff });
   const stepBubble = attachBubble(stepsNav.querySelector('ol'), 'order-steps', '.step:not(:disabled)', (row) => row.querySelector('[aria-current]'));
   const logoBubble = attachBubble($('.segments'), 'order-logo', 'label',
     (row) => row.querySelector('input:checked')?.closest('label'));
@@ -461,7 +461,7 @@ export function order(root) {
     name: () => !d.name.trim() && 'Enter your name.',
     phone: () => !phoneOk(d.phone) && 'Enter a valid mobile number, for example 050 123 4567.',
     occasion: () => !d.occasion && 'Choose the occasion.',
-    neededBy: () => deliveryProblem(d.neededBy),
+    neededBy: () => deliveryProblem(d.neededBy, daysOff),
     names: () => namesOf(d).some((n) => !n) && 'Enter each name, or lower the number of names.',
     files: () => files().some((f) => f.status === 'error') && 'Retry or remove the photo that did not upload.',
   };

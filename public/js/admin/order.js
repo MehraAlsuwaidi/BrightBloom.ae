@@ -1,10 +1,11 @@
 // One order, with everything about it and the actions it can take next.
-import { html, state, api, uploadFile, busy, toast, aed, when } from '../core.js';
+import { html, state, api, busy, toast, aed, when } from '../core.js';
 import { showDate, dateAhead, DELIVERY, MAX_CHARACTERS } from '../pricing.js';
 import { APPROVAL, PRODUCTION, ACTIVE } from '../stages.js';
 import { swatchRow } from '../colour-picker.js';
 import { t } from '../i18n.js';
 import { may } from './shell.js';
+import { workFiles, bindWorkFiles } from './work.js';
 
 const METHODS = { ziina: 'Ziina', manual: 'Recorded by staff', earlier: 'Before this ledger', refund: 'Refund' };
 const reload = () => dispatchEvent(new Event('bb:route'));
@@ -17,7 +18,7 @@ const adjustmentRow = (line = { label: '', amount: '' }) => html`<div class="adm
   <button type="button" class="adm-icon" data-remove aria-label="Remove">✕</button></div>`;
 
 export async function orderPage(body, id) {
-  const { order: o, customer, staff, transactions, events, sameDay } = await api(`/admin/orders/${id}`);
+  const { order: o, customer, staff, transactions, events, sameDay, downloads } = await api(`/admin/orders/${id}`);
   const money = may('money.view');
   const manage = may('orders.manage');
   const d = o.details;
@@ -69,10 +70,11 @@ export async function orderPage(body, id) {
         ${panel('Files', html`
           <h3>From the customer</h3>
           <div class="actions">${o.references.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>${f.name}</a>`)}${!o.references.length && html`<p>No reference files.</p>`}</div>
-          <h3>Finished files</h3>
-          <div class="actions">${o.deliveries.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>${f.name}</a>`)}${!o.deliveries.length && html`<p>None uploaded yet.</p>`}</div>
-          ${manage && !cancelled && html`<label class="btn small light file">Upload finished file<input type="file" data-deliver></label>`}
-          ${money && !o.released && o.deliveries.length > 0 && html`<p class="terms">Locked for the customer until the order is paid in full.</p>`}`)}
+          ${workFiles(o, { upload: may('orders.produce') && !cancelled, release: manage && !cancelled, remove: manage })}
+          ${money && o.payment_status !== 'paid' && o.deliveries.length > 0 && html`<p class="terms">Locked for the customer until the order is paid in full.</p>`}
+          <h3>Downloads by the customer</h3>
+          ${downloads.length ? html`<ul class="adm-list">${downloads.map((x) => html`<li><div><span translate="no">${x.name}</span><em>${when(x.created_at)}</em></div></li>`)}</ul>`
+          : html`<p>Not downloaded yet.</p>`}`)}
         ${panel('Quotation', html`
           <table class="adm-lines"><tbody>${d.lines.map((l) => html`<tr><td>${l.label}</td>${money && html`<td>${l.amount ? aed(l.amount) : t('included')}</td>`}</tr>`)}</tbody>
             ${money && html`<tfoot><tr><th>${`Total, version ${o.quote_version}`}</th><th>${aed(o.total)}</th></tr></tfoot>`}</table>
@@ -138,9 +140,10 @@ export async function orderPage(body, id) {
             <button class="btn small light">Update production</button>
             ${o.approval_status === 'approved' && !o.confirmed && html`<p class="terms">Production starts once the upfront payment has been received.</p>`}
           </form>`}
+          ${manage && html`<div class="adm-act"><label>Studio deadline<input type="date" data-deadline value="${o.due_date}"></label></div>`}
           ${manage && html`<div class="adm-act"><label>Assigned to<select data-assign><option value="">Unassigned</option>
             ${staff.map((s) => html`<option value="${s.id}" ${s.id === o.assigned_to ? 'selected' : ''}>${who(s)}</option>`)}</select></label></div>`}
-          ${may('money.record') && !o.released && o.approval_status === 'approved' && !cancelled && !o.needs_accept && html`
+          ${may('money.record') && o.payment_status !== 'paid' && o.approval_status === 'approved' && !cancelled && !o.needs_accept && html`
             <div class="adm-act"><button type="button" class="btn small light" data-paid>${`Mark ${aed(pay.due || pay.remaining)} as received`}</button></div>`}
         </section>
       </aside>
@@ -191,13 +194,8 @@ export async function orderPage(body, id) {
       .filter((row) => row.label || row.amount);
     send(quote.querySelector('button.btn:not(.light)'), 'quotation', { ...Object.fromEntries(new FormData(quote)), adjustments }, 'Quotation saved.');
   });
-  body.querySelector('[data-deliver]')?.addEventListener('change', (event) => busy(null, async () => {
-    toast('Uploading…');
-    const key = await uploadFile(event.target.files[0], 'delivery');
-    await api(`/admin/orders/${id}/delivery`, { method: 'POST', body: { key } });
-    toast('File added to the order.');
-    reload();
-  }));
+  body.querySelector('[data-deadline]')?.addEventListener('change', (event) => send(event.target, 'deadline', { date: event.target.value }, 'Deadline saved.'));
+  bindWorkFiles(body, id);
   body.querySelector('[data-paid]')?.addEventListener('click', (event) => {
     if (!confirm(t('Record this money as received? Do this only if it was paid to you outside Ziina.'))) return;
     send(event.target, 'paid');

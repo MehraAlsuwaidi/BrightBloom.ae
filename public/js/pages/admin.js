@@ -4,11 +4,14 @@ import { shell, leaveAdmin, may, find, pendingBadge } from '../admin/shell.js';
 import { overviewPage } from '../admin/overview.js';
 import { ordersPage } from '../admin/orders.js';
 import { orderPage } from '../admin/order.js';
+import { showDate } from '../pricing.js';
 import { transactionsPage } from '../admin/transactions.js';
 import { pricingPage } from '../admin/pricing.js';
 import { contentPage } from '../admin/content.js';
+import { boardPage, calendarPage } from '../admin/studio.js';
+import { jobPage } from '../admin/job.js';
 
-const ROLES = { owner: 'Super Admin', orders: 'Order Manager', finance: 'Finance', support: 'Customer Support' };
+const ROLES = { owner: 'Super Admin', orders: 'Order Manager', finance: 'Finance', support: 'Customer Support', designer: 'Designer' };
 const roleOf = (u) => (u.role === 'admin' ? u.staff_role || 'owner' : 'customer');
 
 const reload = () => dispatchEvent(new Event('bb:route'));
@@ -17,18 +20,24 @@ export { leaveAdmin };
 export async function admin(root, [tab = 'dashboard', id]) {
   if (!user()) { leaveAdmin(); return needSignIn(`/admin${tab === 'dashboard' ? '' : `/${tab}`}`); }
   if (user().role !== 'admin') return go('/', { replace: true });
-  const key = tab === 'dashboard' ? 'overview' : tab;
+  let key = tab === 'dashboard' ? 'overview' : tab;
+  // A designer starts at the board: the overview is not theirs.
+  if (key === 'overview' && !may('orders.view')) key = 'production';
+  // A designer reaches an order from the board, as a job sheet.
+  if (id && key === 'orders' && !may('orders.view')) key = 'production';
   const section = find(key);
   // A page that does not exist, or that this role may not open, leads back to the first screen.
   if (!section || !may(section[3])) return go('/admin', { replace: true });
   state.roleName = ROLES[user().staffRole];
-  if (id && key !== 'orders') return go('/admin', { replace: true });
+  if (id && tab !== 'orders') return go('/admin', { replace: true });
   const { content, actions } = shell(key, id && `BB-${1000 + Number(id)}`);
   // The overview brings this figure with it.
-  if (key !== 'overview') api('/admin/overview?range=today').then((data) => pendingBadge(data.counts.pending)).catch(() => {});
+  if (key !== 'overview' && may('orders.view')) api('/admin/overview?range=today').then((data) => pendingBadge(data.counts.pending)).catch(() => {});
   try {
     if (key === 'overview') await overviewPage(content, actions);
-    else if (id) await orderPage(content, id);
+    else if (id) await (may('orders.view') ? orderPage : jobPage)(content, id);
+    else if (key === 'production') await boardPage(content, actions);
+    else if (key === 'calendar') await calendarPage(content, actions);
     else if (key === 'transactions') await transactionsPage(content, actions);
     else if (key === 'orders' || key === 'approvals') await ordersPage(content, actions, key === 'approvals');
     else if (key === 'users') await usersTab(content);
@@ -50,6 +59,7 @@ async function usersTab(body) {
       <div><dt>Order Manager</dt><dd>Orders, approvals and finished files; sees prices</dd></div>
       <div><dt>Finance</dt><dd>Reads orders and money; records payments</dd></div>
       <div><dt>Customer Support</dt><dd>Reads orders and customer details; no money</dd></div>
+      <div><dt>Designer</dt><dd>Only the orders assigned to them: requirements, production and files; no money or contact details</dd></div>
     </dl><p>To add a team member, ask them to create an account, then choose their role here.</p></details>
     <label class="search">Search accounts<input type="search" placeholder="Name, email or number"></label>
     <div class="glass card table-wrap"><table>
@@ -102,8 +112,10 @@ function saveSettings(form, changes) {
   });
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 function settingsTab(body) {
-  const { whatsapp, instagram } = state.site;
+  const { whatsapp, instagram, daysOff } = state.site;
   body.innerHTML = String(html`
     <form class="glass card">
       <h2 class="h3">Contact and policies</h2>
@@ -111,12 +123,20 @@ function settingsTab(body) {
         <label>WhatsApp number<input name="whatsapp" type="tel" required value="+${whatsapp}"></label>
         <label>Instagram link<input name="instagram" type="url" required value="${instagram}"></label>
         <label class="wide">Refund and cancellation policy (shown to customers before they pay)<textarea name="refundPolicy" rows="4" maxlength="2000">${state.site.refundPolicy}</textarea></label>
+        <label class="wide">Closed dates, one per line as DD-MM-YYYY (customers cannot choose them)<textarea name="closed" rows="4" dir="ltr">${daysOff.dates.map(showDate).join('\n')}</textarea></label>
+        <fieldset class="wide adm-weekdays"><legend>Closed every week on</legend>
+          ${WEEKDAYS.map((name, i) => html`<label class="check"><input type="checkbox" name="weekday" value="${i}" ${daysOff.weekdays.includes(i) ? 'checked' : ''}> ${name}</label>`)}
+        </fieldset>
       </div>
       <button class="btn small">Save settings</button>
     </form>`);
   body.querySelector('form').addEventListener('submit', (event) => {
     event.preventDefault();
-    saveSettings(event.target, Object.fromEntries(new FormData(event.target)));
+    const data = new FormData(event.target);
+    const { closed, weekday, ...rest } = Object.fromEntries(data);
+    // Typed as DD-MM-YYYY, kept as YYYY-MM-DD; the server refuses anything else.
+    const dates = closed.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => line.replace(/^(\d{2})-(\d{2})-(\d{4})$/, '$3-$2-$1'));
+    saveSettings(event.target, { ...rest, daysOff: { dates, weekdays: data.getAll('weekday').map(Number) } });
   });
 }
 

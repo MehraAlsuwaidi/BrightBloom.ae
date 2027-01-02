@@ -72,7 +72,8 @@ export function paymentPlan(order, express) {
 }
 
 /** Why this delivery date cannot be taken, or '' if it can. */
-export function deliveryProblem(date) {
+export function deliveryProblem(date, off) {
+  if (off && isDayOff(date, off)) return 'We are not available on that date. Choose another day.';
   const real = /^\d{4}-\d{2}-\d{2}$/.test(date || '') && !Number.isNaN(Date.parse(date))
     && new Date(date).toISOString().startsWith(date);
   if (!real) return 'Choose your delivery date.';
@@ -81,6 +82,8 @@ export function deliveryProblem(date) {
   return '';
 }
 
+/** Days the studio has closed, set by the admin: single dates and days of the week (0 is Sunday). */
+export const isDayOff = (date, off) => Boolean(off?.dates?.includes(date) || (date && off?.weekdays?.includes(new Date(`${date}T00:00:00Z`).getUTCDay())));
 export const isExpress = (date) => !deliveryProblem(date) && date < dateAhead(DELIVERY.standard);
 
 export const PLANS = {

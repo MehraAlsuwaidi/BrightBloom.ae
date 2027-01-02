@@ -1,6 +1,6 @@
 // Every move an order can make, and the rules for making it.
 import { HttpError } from './http.js';
-import { APPROVAL, PRODUCTION, ACTIVE, FINISHED, summaryStatus } from '../public/js/stages.js';
+import { APPROVAL, PRODUCTION, ACTIVE, FINISHED, summaryStatus, paidInFull } from '../public/js/stages.js';
 import { DELIVERY, dateAhead, deliveryProblem, isExpress, paymentTerms, showDate, INCLUDED_CHARACTERS, MAX_CHARACTERS } from '../public/js/pricing.js';
 
 const now = () => new Date().toISOString();
@@ -105,7 +105,7 @@ export function createWorkflow(db, orders) {
     let express = Boolean(expressLine);
     // The kind of delivery is settled when a date is agreed, and does not drift as the days pass.
     if (date !== details.neededBy) {
-      if (deliveryProblem(date)) throw new HttpError(400, `Choose a date from ${showDate(dateAhead(DELIVERY.min))} to ${showDate(dateAhead(DELIVERY.max))}.`);
+      if (deliveryProblem(date, (await db.settings()).daysOff)) throw new HttpError(400, `Choose a date from ${showDate(dateAhead(DELIVERY.min))} to ${showDate(dateAhead(DELIVERY.max))}.`);
       express = isExpress(date);
     }
     if (express) lines.push({ label: EXPRESS, amount: rates.express });
@@ -172,7 +172,10 @@ export function createWorkflow(db, orders) {
       if (!confirmed(order)) throw new HttpError(409, 'Production starts once the upfront payment has been received.');
       const done = ['ready', 'delivered', 'completed'].includes(stage);
       if (done && !order.deliveries.length) throw new HttpError(409, 'Upload the finished file first.');
-      if (['delivered', 'completed'].includes(stage) && !order.released) throw new HttpError(409, 'The balance must be paid first.');
+      if (['delivered', 'completed'].includes(stage) && !paidInFull(order)) throw new HttpError(409, 'The balance must be paid first.');
+      if (['delivered', 'completed'].includes(stage) && order.kind !== 'product' && !order.released_at) {
+        throw new HttpError(409, 'Release the finished files first.');
+      }
     }
     if (stage === 'cancelled') {
       if (order.production_status === 'completed') throw new HttpError(409, 'A completed order cannot be cancelled.');
@@ -216,7 +219,68 @@ export function createWorkflow(db, orders) {
     if ((order.assigned_to || null) === (staff?.id || null)) return;
     await db.update('orders', order.id, { assigned_to: staff?.id ?? null, updated_at: now() });
     await orders.event(order.id, actor, 'assign', staff ? `Assigned to ${staff.name || staff.email || staff.phone}` : 'Unassigned');
+    if (staff && staff.id !== actor) {
+      await orders.notify(staff.id, 'An order was assigned to you', `${number(order.id)} is yours to work on.`, `/admin/orders/${order.id}`);
+    }
   }
 
-  return { get, approval, quotation, accept, reply, production, note, message, assign };
+  // ---------- Previews, release and deadlines ----------
+  /** The order, if its design may be worked on: approved, paid for up front and not cancelled. */
+  async function workable(id) {
+    await orders.syncPayment(Number(id));
+    const order = await orders.view(await get(id));
+    if (order.production_status === 'cancelled') throw new HttpError(409, 'This order is cancelled.');
+    if (!confirmed(order)) throw new HttpError(409, 'Production starts once the upfront payment has been received.');
+    return order;
+  }
+
+  async function addPreview(id, actor, file) {
+    const order = await workable(id);
+    if (order.released_at) throw new HttpError(409, 'The finished files have already been released.');
+    await db.insert('order_files', { order_id: order.id, kind: 'preview', file: file.key, name: file.name });
+    await save(order, { production_status: 'preview_ready', preview_answer: '' });
+    await orders.event(order.id, actor, 'preview', 'Preview uploaded', {}, false);
+    await tell(order, 'A preview is ready', 'Open My orders to see it, then approve it or ask for changes.');
+  }
+
+  /** The customer approves the latest preview, or asks for changes. */
+  async function previewReply(id, user, { action, text }) {
+    const order = await get(id);
+    if (order.user_id !== user.id) throw new HttpError(404, 'Order not found.');
+    if (order.production_status !== 'preview_ready' || order.preview_answer) throw new HttpError(409, 'There is no preview waiting for you.');
+    const message = clean(text);
+    const approved = action === 'approve';
+    if (!approved && action !== 'changes') throw new HttpError(400, 'Approve the preview or ask for changes.');
+    if (!approved && !message) throw new HttpError(400, 'Write what you would like changed.');
+    await save(order, approved ? { preview_answer: 'approved' } : { production_status: 'revising' });
+    await orders.event(order.id, user.id, approved ? 'preview_approved' : 'revision_request',
+      approved ? 'Customer approved the preview' : 'Customer asked for changes to the preview', { message }, false);
+    const title = `${number(order.id)}: ${approved ? 'preview approved' : 'changes requested'}`;
+    const body = message.slice(0, 140) || `${order.name} approved the preview.`;
+    await orders.notifyAdmins(title, body, order.id);
+    if (order.assigned_to) await orders.notify(order.assigned_to, title, body, `/admin/orders/${order.id}`);
+  }
+
+  /** Let the customer have the finished files, as soon as they are also paid for. */
+  async function release(id, actor) {
+    const order = await workable(id);
+    if (!order.deliveries.length) throw new HttpError(409, 'Upload the finished file first.');
+    if (!FINISHED.includes(order.production_status)) throw new HttpError(409, 'Mark the design as completed first.');
+    if (order.released_at) return;
+    await save(order, { released_at: now(), ...(order.production_status === 'design_completed' && { production_status: 'ready' }) });
+    await orders.event(order.id, actor, 'release', 'Released the finished files', {}, false);
+    await tell(order, 'Your design is ready', paidInFull(order) ? 'Download it from My orders.'
+      : `Pay the remaining AED ${order.payment.remaining} to download it.`);
+  }
+
+  async function deadline(id, actor, date) {
+    const order = await get(id);
+    const value = clean(date, 10);
+    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new HttpError(400, 'Choose a date.');
+    if (value === order.due_date) return;
+    await db.update('orders', order.id, { due_date: value, updated_at: now() });
+    await orders.event(order.id, actor, 'deadline', value ? `Studio deadline set to ${showDate(value)}` : 'Studio deadline removed');
+  }
+
+  return { get, approval, quotation, accept, reply, production, note, message, assign, addPreview, previewReply, release, deadline };
 }

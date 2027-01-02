@@ -89,7 +89,7 @@ export function overview({ orders, ledger, customers, activity, query, money }) 
       approved: orders.filter((o) => o.status === 'approved').length,
       onHold: orders.filter((o) => o.status === 'on_hold').length,
       completed: orders.filter((o) => o.status === 'completed').length,
-      fullyPaid: orders.filter((o) => o.released).length,
+      fullyPaid: orders.filter((o) => o.payment_status === 'paid').length,
       cancelled: orders.filter((o) => o.status === 'cancelled').length,
       express: placed.filter((o) => o.payment.express).length,
       upcoming: upcoming.length,

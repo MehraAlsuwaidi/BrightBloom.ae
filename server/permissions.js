@@ -4,14 +4,17 @@ export const STAFF_ROLES = {
   orders: 'Order Manager',
   finance: 'Finance',
   support: 'Customer Support',
+  designer: 'Designer',
 };
 
-const ALL = ['orders.view', 'orders.manage', 'money.view', 'money.record', 'content', 'settings', 'accounts', 'notify'];
+const ALL = ['orders.view', 'orders.manage', 'orders.produce', 'money.view', 'money.record', 'content', 'settings', 'accounts', 'notify'];
 const GRANTS = {
   owner: ALL,
-  orders: ['orders.view', 'orders.manage', 'money.view'],
+  orders: ['orders.view', 'orders.manage', 'orders.produce', 'money.view'],
   finance: ['orders.view', 'money.view', 'money.record'],
   support: ['orders.view'],
+  // Only the orders given to them, and only what is needed to make the design.
+  designer: ['orders.produce'],
 };
 
 /** Admins from before roles existed have none saved, and keep full access. */

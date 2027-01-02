@@ -1,7 +1,7 @@
 import { normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
 import { can } from './permissions.js';
-import { paymentState, isConfirmed, summaryStatus } from '../public/js/stages.js';
+import { paymentState, isConfirmed, summaryStatus, downloadable } from '../public/js/stages.js';
 import { quote, deliveryProblem, paymentPlan, termsFor, TERMS_VERSION, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
 
 export const STATUSES = {
@@ -47,8 +47,7 @@ export function createOrders(db, ziina, uploads) {
 
   async function view(order) {
     const files = await db.all('SELECT id, kind, name FROM order_files WHERE order_id = ?', order.id);
-    // Money given back in full takes the download with it.
-    const released = order.payment_status === 'paid' && (order.refunded || 0) < order.total;
+    const released = downloadable(order);
     const details = JSON.parse(order.details);
     const payment = planOf(order, details);
     return {
@@ -60,12 +59,13 @@ export function createOrders(db, ziina, uploads) {
       confirmed: isConfirmed(order, payment),
       references: files.filter((f) => f.kind === 'reference'),
       deliveries: files.filter((f) => f.kind === 'delivery'),
+      previews: files.filter((f) => f.kind === 'preview'),
       released,
     };
   }
 
   async function createCustom(user, body) {
-    const { prices, packages } = await db.settings();
+    const { prices, packages, daysOff } = await db.settings();
     const video = body.plan !== 'custom' || !(body.video === false || body.video === 'false');
     // A package comes as it is. Only your own package takes a choice of logo and digital card.
     const own = body.plan === 'custom';
@@ -92,7 +92,7 @@ export function createOrders(db, ziina, uploads) {
     if (!brief) throw new HttpError(400, 'Tell us what your design should say and show.');
     const colours = [...new Set((Array.isArray(body.colours) ? body.colours : []).map((c) => String(c).toUpperCase()))];
     if (colours.length > 12 || colours.some((c) => !/^#[0-9A-F]{6}$/.test(c))) throw new HttpError(400, 'Choose up to 12 colours as HEX codes.');
-    const late = deliveryProblem(selection.neededBy);
+    const late = deliveryProblem(selection.neededBy, daysOff);
     if (late) throw new HttpError(400, late);
 
     const references = await uploads.claim(user, body.references, 'reference', 6);

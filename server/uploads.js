@@ -9,6 +9,7 @@ const MEDIA = {
 const PURPOSES = {
   media: { visibility: 'public', types: MEDIA, maxMb: 100, admin: true },
   delivery: { visibility: 'private', types: { ...MEDIA, 'application/zip': '.zip', 'application/pdf': '.pdf' }, maxMb: 300, admin: true },
+  preview: { visibility: 'private', types: MEDIA, maxMb: 100, admin: true },
   reference: {
     visibility: 'private', types: { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }, maxMb: 15, admin: false,
   },

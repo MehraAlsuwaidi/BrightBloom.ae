@@ -150,8 +150,12 @@ test('an order goes from request to approval, payment and download', async () =>
   assert.equal((await mine()).payment.due, 625);
   await payDemo();
   order = await mine();
-  assert.deepEqual([order.payment_status, order.payment.paid, order.released], ['paid', 1250, true]);
+  assert.deepEqual([order.payment_status, order.payment.paid, order.released], ['paid', 1250, false]);
+  assert.equal((await customer(`/api/files/${fileId}`)).status, 402, 'paid, but not released yet');
+  assert.equal((await admin(`/api/admin/orders/${id}/release`, { method: 'POST', body: {} })).status, 200);
+  assert.equal((await mine()).released, true);
   assert.equal((await customer(`/api/files/${fileId}`)).data, 'finished video');
+  assert.equal((await admin(`/api/admin/orders/${id}`)).data.downloads.length, 1, 'the download is logged');
 
   const notes = (await customer('/api/notifications')).data.items.map((n) => n.title).join(' | ');
   assert.match(notes, /Request BB-\d+ sent/);
@@ -444,4 +448,68 @@ test('products have statuses, sale prices, copies and an order, and sold ones ar
   assert.equal((await admin(`/api/admin/content/products/${first.id}`, { method: 'DELETE' })).status, 409);
   assert.equal((await edit({ state: 'archived' })).status, 200);
   assert.ok(!(await shop()).some((p) => p.id === first.id));
+});
+
+test('previews, revisions, a designer who sees only their own work, and closed days', async () => {
+  await db.run('DELETE FROM rate');
+  const admin = await phoneUser('0500000001', 'Owner');
+  const customer = await phoneUser('0586667777', 'Studio');
+  const designer = await phoneUser('0586668888', 'Dana');
+  const designerId = (await designer('/api/site')).data.user.id;
+  assert.equal((await admin(`/api/admin/users/${designerId}`, { method: 'PATCH', body: { role: 'designer' } })).status, 200);
+
+  const make = async (neededBy) => customer('/api/orders', { method: 'POST', body: { plan: 'package1', characters: 2, name: 'Studio',
+    phone: '0586667777', occasion: 'Birthday', brief: 'Roses', neededBy } });
+  const day = dateAhead(40);
+  assert.equal((await admin('/api/admin/settings', { method: 'PUT', body: { whatsapp: '+971527719930',
+    instagram: 'https://instagram.com/brightbloom.ae', daysOff: { dates: [day], weekdays: [] } } })).status, 200);
+  assert.equal((await make(day)).status, 400, 'a closed day cannot be chosen');
+  const { id } = (await make(dateAhead(41))).data.order;
+  const other = (await make(dateAhead(42))).data.order.id;
+
+  const post = (who, order, path, body = {}) => who(`/api/admin/orders/${order}/${path}`, { method: 'POST', body });
+  const preview = async (who) => post(who, id, 'preview', { key: await upload(who, 'preview', 'image/png', 'preview', 'p.png') });
+  await post(admin, id, 'approval', { action: 'approve' });
+  assert.equal((await preview(admin)).status, 409, 'nothing is made before the deposit');
+  await post(admin, id, 'paid');
+  assert.equal((await preview(designer)).status, 404, 'not theirs yet');
+  await post(admin, id, 'assign', { userId: designerId });
+
+  assert.deepEqual((await designer('/api/admin/schedule')).data.jobs.map((j) => j.id), [id]);
+  for (const path of ['/api/admin/orders', `/api/admin/orders/${id}`, '/api/admin/overview', '/api/admin/transactions']) {
+    assert.equal((await designer(path)).status, 403, path);
+  }
+  assert.equal((await designer(`/api/admin/jobs/${other}`)).status, 404);
+  const sheet = (await designer(`/api/admin/jobs/${id}`)).data;
+  assert.equal(sheet.job.brief, 'Roses');
+  assert.doesNotMatch(JSON.stringify(sheet), /0586667777|971586667777|total|paid/);
+
+  assert.equal((await preview(designer)).status, 200);
+  const mine = async () => (await customer('/api/orders')).data.orders.find((o) => o.id === id);
+  let order = await mine();
+  assert.equal(order.production_status, 'preview_ready');
+  assert.equal((await customer(`/api/files/${order.previews[0].id}`)).data, 'preview');
+  const reply = (body) => customer(`/api/orders/${id}/preview`, { method: 'POST', body });
+  assert.equal((await reply({ action: 'changes' })).status, 400);
+  assert.equal((await reply({ action: 'changes', text: 'Softer pink' })).status, 200);
+  assert.equal((await mine()).production_status, 'revising');
+  await preview(designer);
+  assert.equal((await reply({ action: 'approve' })).status, 200);
+  assert.equal((await reply({ action: 'approve' })).status, 409);
+
+  assert.equal((await post(designer, id, 'release')).status, 403);
+  assert.equal((await post(designer, id, 'production', { stage: 'cancelled', message: 'x' })).status, 403);
+  assert.equal((await post(designer, id, 'production', { stage: 'design_completed' })).status, 200);
+  assert.equal((await post(admin, id, 'release')).status, 409, 'no finished file yet');
+  const file = await upload(designer, 'delivery', 'video/mp4', 'film', 'film.mp4');
+  assert.equal((await post(designer, id, 'delivery', { key: file })).status, 200);
+  assert.equal((await post(admin, id, 'release')).status, 200);
+  order = await mine();
+  assert.deepEqual([order.released, order.production_status], [false, 'ready'], 'half is still owed');
+  assert.equal((await customer(`/api/files/${order.deliveries[0].id}`)).status, 402);
+  await post(admin, id, 'paid');
+  assert.equal((await customer(`/api/files/${order.deliveries[0].id}`)).data, 'film');
+
+  await admin('/api/admin/settings', { method: 'PUT', body: { whatsapp: '+971527719930',
+    instagram: 'https://instagram.com/brightbloom.ae', daysOff: { dates: [], weekdays: [] } } });
 });

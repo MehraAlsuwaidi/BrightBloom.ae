@@ -4,7 +4,7 @@ import { html, aed, reducedMotion } from './core.js';
 import { lang } from './i18n.js';
 import { gsap } from './vendor/gsap.js';
 import { holdScroll } from './smooth.js';
-import { DELIVERY, dateAhead, deliveryProblem, isExpress, showDate } from './pricing.js';
+import { DELIVERY, dateAhead, deliveryProblem, isDayOff, isExpress, showDate } from './pricing.js';
 
 const svg = (path) => html`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 const CALENDAR = svg('M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-1 5h16M8 3v4m8-4v4');
@@ -53,7 +53,7 @@ export const dateFieldMarkup = (value, fee, error) => html`
   </div>`;
 
 /** Brings the markup in `host` to life. Returns { close, focus, destroy }. */
-export function dateField(host, { fee }) {
+export function dateField(host, { fee, daysOff }) {
   const input = host.querySelector('[data-date-input]');
   const hidden = host.querySelector('[name=neededBy]');
   const opener = host.querySelector('[data-date-open]');
@@ -91,8 +91,10 @@ export function dateField(host, { fee }) {
     const min = dateAhead(DELIVERY.min);
     const max = dateAhead(DELIVERY.max);
     const within = (iso) => (iso < min ? min : iso > max ? max : iso);
-    const chosen = deliveryProblem(hidden.value) ? '' : hidden.value;
-    let active = chosen || min;
+    const chosen = deliveryProblem(hidden.value, daysOff) ? '' : hidden.value;
+    let first = min;
+    while (first < max && isDayOff(first, daysOff)) first = addDays(first, 1);
+    let active = chosen || first;
     let month = monthOf(active);
     const sheet = matchMedia('(max-width: 767px)').matches;
     const rtl = document.documentElement.dir === 'rtl';
@@ -122,7 +124,7 @@ export function dateField(host, { fee }) {
       const lead = day(month).getUTCDay();
       grid.innerHTML = String(html`${Array.from({ length: lead }, () => html`<span></span>`)}${Array.from({ length }, (_, i) => {
         const iso = addDays(month, i);
-        const off = iso < min || iso > max;
+        const off = iso < min || iso > max || isDayOff(iso, daysOff);
         const fast = !off && isExpress(iso);
         return html`<button type="button" class="cal-day ${fast ? 'is-express' : ''}" data-day="${iso}" ${off && 'disabled'}
           tabindex="${iso === active ? '0' : '-1'}" aria-pressed="${String(iso === hidden.value)}"
