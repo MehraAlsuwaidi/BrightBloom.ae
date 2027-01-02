@@ -6,14 +6,18 @@ import { can, staffRole, STAFF_ROLES } from './permissions.js';
 import { overview } from './overview.js';
 import { finance } from './finance.js';
 import { createWorkflow } from './workflow.js';
-import { DEFAULT_PRICES } from '../public/js/pricing.js';
+import { OCCASIONS } from './orders.js';
+import { DEFAULT_PRICES, DEFAULT_PACKAGES, MAX_CHARACTERS } from '../public/js/pricing.js';
 
 // What the admin can edit in each content list.
+const STATES = ['draft', 'published', 'unpublished', 'archived'];
+const TYPES = ['', 'video', 'invitation', 'image'];
+const yes = (value) => (['true', '1', true, 1].includes(value) ? 1 : 0);
 const CONTENT = {
   slides: { text: { word: 24, subtitle: 200 }, required: ['word'], media: true },
-  works: { text: { title: 120, description: 200 }, required: ['title'], media: true },
-  products: { text: { title: 120, description: 500 }, required: ['title'], media: true, price: true },
-  faqs: { text: { question: 200, answer: 2000, topic: 24 }, required: ['question', 'answer'] },
+  works: { text: { title: 120, description: 200 }, required: ['title'], media: true, states: true, category: true, featured: true },
+  products: { text: { title: 120, description: 500, needs: 200 }, required: ['title'], media: true, price: true, states: true, category: true, featured: true },
+  faqs: { text: { question: 200, answer: 2000, topic: 24 }, required: ['question', 'answer'], states: true },
 };
 
 export function adminRoutes({ db, orders, uploads, storage }) {
@@ -28,7 +32,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     next();
   };
   const audit = (req, action, detail = '', orderId = null) => db.insert('audit_log',
-    { user_id: req.user.id, action, detail: String(detail).slice(0, 200), order_id: orderId, created_at: new Date().toISOString() });
+    { user_id: req.user.id, action, detail: String(detail).slice(0, 2000), order_id: orderId, created_at: new Date().toISOString() });
 
   /** Staff without sight of money get the order without any. */
   const forStaff = (user, order) => {
@@ -238,21 +242,65 @@ export function adminRoutes({ db, orders, uploads, storage }) {
 
   // ---------- Settings ----------
   router.put('/settings', needs('settings'), async (req, res) => {
-    const prices = {};
-    for (const key of Object.keys(DEFAULT_PRICES)) {
-      const value = Number(req.body.prices?.[key]);
-      if (!Number.isInteger(value) || value < 0 || value > 100_000) throw new HttpError(400, 'Prices must be whole dirhams.');
-      prices[key] = value;
-    }
     const whatsapp = normalisePhone(req.body.whatsapp).slice(1);
     const instagram = String(req.body.instagram || '').trim();
     if (!/^https:\/\/(www\.)?instagram\.com\//.test(instagram)) throw new HttpError(400, 'Enter your Instagram link.');
-    await db.setSetting('prices', prices);
     await db.setSetting('whatsapp', whatsapp);
     await db.setSetting('instagram', instagram);
     if (req.body.refundPolicy !== undefined) await db.setSetting('refundPolicy', String(req.body.refundPolicy).trim().slice(0, 2000));
-    await audit(req, 'Changed prices or contact settings');
+    await audit(req, 'Changed contact or policy settings');
     res.json({ ok: true });
+  });
+
+  // ---------- Packages and prices ----------
+  const whole = (value, least, most, message) => {
+    const n = Number(value);
+    if (value === '' || !Number.isInteger(n) || n < least || n > most) throw new HttpError(400, message);
+    return n;
+  };
+
+  router.get('/pricing', needs('settings'), async (req, res) => {
+    const { prices, packages } = await db.settings();
+    const history = await db.all(`SELECT a.detail, a.created_at, u.name, u.email, u.phone FROM audit_log a
+      LEFT JOIN users u ON u.id = a.user_id WHERE a.action = 'Changed prices' ORDER BY a.id DESC LIMIT 30`);
+    res.json({ prices, packages, history });
+  });
+
+  router.put('/pricing', needs('settings'), async (req, res) => {
+    const before = await db.settings();
+    const prices = {};
+    for (const key of Object.keys(DEFAULT_PRICES)) prices[key] = whole(req.body.prices?.[key], 0, 100_000, 'Prices must be whole dirhams.');
+    const packages = {};
+    for (const key of Object.keys(DEFAULT_PACKAGES)) {
+      const p = req.body.packages?.[key] || {};
+      const name = String(p.name || '').trim().slice(0, 40);
+      const items = (Array.isArray(p.items) ? p.items : []).map((i) => String(i).trim().slice(0, 80)).filter(Boolean).slice(0, 10);
+      if (!name || !items.length) throw new HttpError(400, 'Each package needs a name and what it includes.');
+      if (!['none', 'normal', 'custom'].includes(p.logo)) throw new HttpError(400, 'Choose the logo each package includes.');
+      packages[key] = {
+        name, items, logo: p.logo, card: Boolean(p.card), active: Boolean(p.active),
+        description: String(p.description || '').trim().slice(0, 200),
+        characters: whole(p.characters, 1, MAX_CHARACTERS, `Characters must be from 1 to ${MAX_CHARACTERS}.`),
+        discount: whole(p.discount, 0, 100_000, 'A discount must be whole dirhams.'),
+        sort: whole(p.sort, 0, 99, 'The position must be a number.'),
+      };
+      if (prices[key] - packages[key].discount < 2) throw new HttpError(400, `${name} must cost at least AED 2 after its discount.`);
+    }
+    // What changed, in words, for the history. Orders already placed keep their own prices.
+    const changes = [
+      ...Object.keys(prices).filter((k) => prices[k] !== before.prices[k]).map((k) => `${k}: ${before.prices[k]} → ${prices[k]}`),
+      ...Object.keys(packages).flatMap((k) => Object.keys(packages[k])
+        .filter((f) => JSON.stringify(packages[k][f]) !== JSON.stringify(before.packages[k][f]))
+        .map((f) => `${k} ${f}: ${[before.packages[k][f]].flat().join(', ')} → ${[packages[k][f]].flat().join(', ')}`)),
+    ];
+    if (changes.length) {
+      await db.batch([
+        ...[['prices', prices], ['packages', packages]].map(([key, value]) =>
+          ['INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, JSON.stringify(value)]]),
+      ]);
+      await audit(req, 'Changed prices', changes.join('; ').slice(0, 2000));
+    }
+    res.json({ ok: true, changed: changes.length });
   });
 
   // ---------- Hero slides, portfolio, products, FAQs ----------
@@ -266,11 +314,34 @@ export function adminRoutes({ db, orders, uploads, storage }) {
       if (!(row[field] ?? existing?.[field])) throw new HttpError(400, `Enter the ${field}.`);
     }
     if (body.sort !== undefined) row.sort = Math.trunc(Number(body.sort)) || 0;
-    if (body.active !== undefined) row.active = ['true', '1', true, 1].includes(body.active) ? 1 : 0;
+    if (body.active !== undefined) {
+      row.active = yes(body.active);
+      if (spec.states) row.state = row.active ? 'published' : 'unpublished';
+    }
+    if (spec.states && body.state !== undefined) {
+      if (!STATES.includes(body.state)) throw new HttpError(400, 'Choose a status.');
+      row.state = body.state;
+      // Only published items are on the site.
+      row.active = body.state === 'published' ? 1 : 0;
+    }
+    if (spec.category && body.category !== undefined) {
+      if (body.category && !OCCASIONS.includes(body.category)) throw new HttpError(400, 'Choose a category.');
+      row.category = body.category;
+    }
+    if (spec.featured && body.featured !== undefined) row.featured = yes(body.featured);
     if (spec.price) {
       const price = Number(body.price ?? existing?.price);
       if (!Number.isInteger(price) || price < 2) throw new HttpError(400, 'The price must be at least AED 2.');
       row.price = price;
+      const promo = Number(body.promo_price ?? existing?.promo_price ?? 0);
+      if (!Number.isInteger(promo) || promo < 0 || (promo && (promo < 2 || promo >= price))) {
+        throw new HttpError(400, 'The sale price must be at least AED 2 and less than the price.');
+      }
+      row.promo_price = promo;
+      if (body.type !== undefined) {
+        if (!TYPES.includes(body.type)) throw new HttpError(400, 'Choose a type.');
+        row.type = body.type;
+      }
     }
     return row;
   }
@@ -286,8 +357,40 @@ export function adminRoutes({ db, orders, uploads, storage }) {
   };
 
   router.get('/content/:kind', needs('content'), async (req, res) => {
-    spec(req.params.kind);
-    res.json({ items: await db.all(`SELECT * FROM ${req.params.kind} ORDER BY sort, id`) });
+    const { kind } = req.params;
+    const { states, price } = spec(kind);
+    let items = await db.all(`SELECT * FROM ${kind} ORDER BY sort, id`);
+    if (states) items = items.map((item) => ({ ...item, state: item.state || (item.active ? 'published' : 'unpublished') }));
+    if (price && can(req.user, 'money.view')) {
+      const sales = await db.all(`SELECT product_id, COUNT(*) AS sold,
+        SUM((CASE WHEN payment_status = 'paid' THEN total ELSE paid END) - refunded) AS revenue
+        FROM orders WHERE kind = 'product' AND (paid > 0 OR payment_status = 'paid') GROUP BY product_id`);
+      items = items.map((item) => {
+        const row = sales.find((s) => s.product_id === item.id);
+        return { ...item, sold: row?.sold || 0, revenue: row?.revenue || 0 };
+      });
+    }
+    res.json({ items });
+  });
+
+  router.post('/content/:kind/order', needs('content'), async (req, res) => {
+    const { kind } = req.params;
+    spec(kind);
+    const ids = Array.isArray(req.body.ids) ? req.body.ids.map(Number).filter(Number.isInteger).slice(0, 500) : [];
+    if (!ids.length) throw new HttpError(400, 'Nothing to reorder.');
+    await db.batch(ids.map((id, i) => [`UPDATE ${kind} SET sort = ? WHERE id = ?`, [i, id]]));
+    await audit(req, 'Reordered content', kind);
+    res.json({ ok: true });
+  });
+
+  router.post('/content/:kind/:id/duplicate', needs('content'), async (req, res) => {
+    const { kind, id } = req.params;
+    // Only products: a copy of anything else would share a file that deleting either would remove.
+    if (kind !== 'products') throw new HttpError(404, 'Not found.');
+    const { id: _, ...row } = await find(kind, id);
+    await db.insert(kind, { ...row, title: `${row.title} (copy)`.slice(0, 120), state: 'draft', active: 0 });
+    await audit(req, 'Duplicated content', `${kind}: ${row.title}`);
+    res.json({ ok: true });
   });
 
   async function save(req, res) {
@@ -321,6 +424,9 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     const { kind, id } = req.params;
     spec(kind);
     const existing = await find(kind, id);
+    if (kind === 'products' && await db.get('SELECT id FROM orders WHERE product_id = ?', existing.id)) {
+      throw new HttpError(409, 'This design has orders. Archive it instead.');
+    }
     await db.run(`DELETE FROM ${kind} WHERE id = ?`, existing.id);
     if (kind !== 'products') await storage.removePublic(existing.media);
     await audit(req, 'Deleted content', `${kind}: ${existing.title || existing.question || existing.word || ''}`);

@@ -1,6 +1,6 @@
 // The Services page: three packages in champagne frames, then a builder for your own.
 import { html, state, aed, go, reducedMotion } from '../core.js';
-import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS } from '../pricing.js';
+import { quote, luxurySaving, onSale, INCLUDED_CHARACTERS, MAX_CHARACTERS } from '../pricing.js';
 import { attachBubble } from '../bubble.js';
 import { SPARKLE } from '../gallery.js';
 import { gsap } from '../vendor/gsap.js';
@@ -12,20 +12,15 @@ const PILLS = 6; // shown as buttons; more are added one at a time, up to what a
 const sparkle = html`<svg viewBox="0 0 24 24" fill="currentColor"><path d="${SPARKLE}"/></svg>`;
 const divider = html`<div class="divider" aria-hidden="true" data-dust="divider">${sparkle}</div>`;
 
-const TIERS = [
-  { plan: 'package1', key: 'essential', name: 'Essential', logo: 'normal', card: false,
-    items: ['Personalised video', '2 characters', 'Standard logo'] },
-  { plan: 'package2', key: 'signature', name: 'Signature', logo: 'normal', card: true,
-    items: ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'] },
-  { plan: 'package3', key: 'luxury', name: 'Luxury', logo: 'custom', card: true,
-    items: ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'] },
-];
+// The emblem and colours belong to the package's place; its name and contents come from the admin.
+const LOOKS = { package1: 'essential', package2: 'signature', package3: 'luxury' };
 
 let shown = false; // the entrance plays once a visit
 
 export function services(root) {
-  const { prices } = state.site;
-  const saving = luxurySaving(prices);
+  const { prices, packages } = state.site;
+  const saving = luxurySaving(prices, packages);
+  const TIERS = onSale(packages).map(([plan, p]) => ({ ...p, plan, key: LOOKS[plan], price: prices[plan] - p.discount }));
   const pick = (name, label, price, on) => html`
     <label class="pick">
       <input type="checkbox" name="${name}" ${on && 'checked'}>
@@ -52,8 +47,9 @@ export function services(root) {
               <div class="tier-body">
                 <img class="tier-emblem" src="/assets/services/${tier.key}.webp" alt="" width="420" height="420" data-dust="emblem">
                 <h2 id="tier-${tier.key}" data-clear>${tier.name}</h2>
+                ${tier.description && html`<p class="tier-desc" data-clear>${tier.description}</p>`}
                 <p class="tier-note" data-clear>${tier.key === 'luxury' && saving > 0 && html`<span>Save ${aed(saving)}</span>`}</p>
-                <p class="tier-price" data-clear>${aed(prices[tier.plan])}</p>
+                <p class="tier-price" data-clear>${tier.discount > 0 && html`<s>${aed(prices[tier.plan])}</s> `}${aed(tier.price)}</p>
                 <div class="divider" aria-hidden="true">${sparkle}</div>
                 <ul class="tier-items" data-clear>${tier.items.map((item) => html`<li>${item}</li>`)}</ul>
                 <a class="orb how-cta tier-cta" href="/order" data-order="${tier.plan}" data-dust="cta" data-clear aria-describedby="tier-${tier.key}">Order Now</a>
@@ -61,7 +57,7 @@ export function services(root) {
             </article>
           </li>`)}
       </ul>
-      <p class="tier-extra" data-clear>${aed(prices.extraCharacter)} per additional character, starting from the third.</p>
+      <p class="tier-extra" data-clear>${aed(prices.extraCharacter)} per additional character, beyond those a package includes.</p>
 
       <header class="how-head build-head" data-clear>
         ${divider}
@@ -159,7 +155,7 @@ export function services(root) {
   };
   page.querySelectorAll('[data-order]').forEach((link) => link.addEventListener('click', (e) => {
     const tier = TIERS.find((t) => t.plan === link.dataset.order);
-    const choice = { plan: tier.plan, characters: INCLUDED_CHARACTERS, logo: tier.logo, image: tier.card, video: true };
+    const choice = { plan: tier.plan, characters: tier.characters, logo: tier.logo, image: tier.card, video: true };
     // Opening in a new tab is left to the browser; the choice goes with it.
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return chooseService(choice);
     e.preventDefault();

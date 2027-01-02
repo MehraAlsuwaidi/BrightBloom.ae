@@ -65,7 +65,7 @@ export function createOrders(db, ziina, uploads) {
   }
 
   async function createCustom(user, body) {
-    const { prices } = await db.settings();
+    const { prices, packages } = await db.settings();
     const video = body.plan !== 'custom' || !(body.video === false || body.video === 'false');
     // A package comes as it is. Only your own package takes a choice of logo and digital card.
     const own = body.plan === 'custom';
@@ -73,14 +73,14 @@ export function createOrders(db, ziina, uploads) {
       plan: body.plan,
       video,
       characters: video ? Number(body.characters) : undefined,
-      logo: !own ? (body.plan === 'package3' ? 'custom' : 'normal')
+      logo: !own ? packages[body.plan]?.logo
         : body.logo === 'custom' ? 'custom' : body.logo === 'none' || !video ? 'none' : 'normal',
-      image: !own ? body.plan !== 'package1' : body.image === true || body.image === 'true',
+      image: !own ? Boolean(packages[body.plan]?.card) : body.image === true || body.image === 'true',
       neededBy: String(body.neededBy || ''),
     };
     let price;
     try {
-      price = quote(selection, prices);
+      price = quote(selection, prices, packages);
     } catch (error) {
       throw new HttpError(400, error.message);
     }
@@ -100,7 +100,8 @@ export function createOrders(db, ziina, uploads) {
     const id = await db.insert('orders', {
       user_id: user.id, kind: 'custom', name, phone,
       details: JSON.stringify({
-        title: PLANS[selection.plan], ...selection, includedCharacters: INCLUDED_CHARACTERS,
+        title: packages[selection.plan]?.name ?? PLANS[selection.plan], ...selection,
+        includedCharacters: packages[selection.plan]?.characters ?? INCLUDED_CHARACTERS,
         occasion: body.occasion, brief, colours, lines: price.lines, requestedDate: selection.neededBy,
         rates: { extraCharacter: prices.extraCharacter, express: prices.express },
       }),
@@ -113,7 +114,7 @@ export function createOrders(db, ziina, uploads) {
     }
     if (!user.name) await db.update('users', user.id, { name });
     await notify(user.id, `Request ${orderNumber(id)} sent`,
-      `We received your ${PLANS[selection.plan]} request for AED ${price.total}. It is waiting for approval.`);
+      `We received your ${packages[selection.plan]?.name ?? PLANS[selection.plan]} request for AED ${price.total}. It is waiting for approval.`);
     await notifyAdmins(`New request ${orderNumber(id)}`, `${name} (${phone}), AED ${price.total}.`, id);
     return id;
   }
@@ -124,18 +125,19 @@ export function createOrders(db, ziina, uploads) {
     const name = text(body.name, 80);
     if (!name) throw new HttpError(400, 'Enter your name.');
     const phone = normalisePhone(body.phone);
+    const price = product.promo_price > 0 && product.promo_price < product.price ? product.promo_price : product.price;
     const id = await db.insert('orders', {
       user_id: user.id, kind: 'product', product_id: product.id, name, phone,
       details: JSON.stringify({
         title: product.title, media: product.media, brief: text(body.brief, 500),
-        lines: [{ label: product.title, amount: product.price }],
+        lines: [{ label: product.title, amount: price }],
       }),
-      total: product.price, status: 'approved', approval_status: 'approved', production_status: 'not_started',
+      total: price, status: 'approved', approval_status: 'approved', production_status: 'not_started',
       created_at: now(), updated_at: now(),
     });
-    await event(id, user.id, 'submitted', 'Ready-made design ordered', { total: product.price }, false);
+    await event(id, user.id, 'submitted', 'Ready-made design ordered', { total: price }, false);
     if (!user.name) await db.update('users', user.id, { name });
-    await notify(user.id, `Order ${orderNumber(id)} created`, `Pay AED ${product.price} to get “${product.title}”.`);
+    await notify(user.id, `Order ${orderNumber(id)} created`, `Pay AED ${price} to get “${product.title}”.`);
     await notifyAdmins(`Ready-made order ${orderNumber(id)}`, `${name} (${phone}) chose “${product.title}”.`, id);
     return id;
   }

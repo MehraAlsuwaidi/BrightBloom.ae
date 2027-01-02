@@ -97,7 +97,7 @@ export function createWorkflow(db, orders) {
     if (count) {
       count = Number(characters ?? count);
       if (!Number.isInteger(count) || count < 1 || count > MAX_CHARACTERS) throw new HttpError(400, `Characters must be from 1 to ${MAX_CHARACTERS}.`);
-      const extra = count - INCLUDED_CHARACTERS;
+      const extra = count - (details.includedCharacters ?? INCLUDED_CHARACTERS);
       if (extra > 0) lines.push({ label: `Extra character${extra > 1 ? 's' : ''} × ${extra}`, amount: extra * rates.extraCharacter });
     }
 

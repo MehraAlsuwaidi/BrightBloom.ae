@@ -1164,3 +1164,6 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 label.pay-accept { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0; font-size: .84rem; line-height: 1.5; font-weight: 400; }
 .pay-accept input { width: 18px; height: 18px; flex: none; margin-top: 2px; accent-color: var(--wine); }
 .pay-policy { margin-bottom: 12px; font-size: .78rem; color: var(--muted); white-space: pre-wrap; }
+
+.tier-price s, .price-big s, .buy s { font-size: 0.65em; opacity: 0.65; font-weight: 400; }
+.tier-desc { margin: 0; font-size: 0.85em; }

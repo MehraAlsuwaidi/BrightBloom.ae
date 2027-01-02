@@ -387,3 +387,61 @@ test('payment needs the terms accepted; failures and refunds are recorded withou
   assert.ok(totals.refunds >= 100);
   assert.equal((await customer('/api/admin/transactions')).status, 403);
 });
+
+test('packages and prices are edited with history, and placed orders keep their own', async () => {
+  await db.run('DELETE FROM rate'); // earlier tests used up the sign-up allowance
+  const admin = await phoneUser('0500000001', 'Owner');
+  const customer = await phoneUser('0586665555', 'Packs');
+  const order = () => customer('/api/orders', { method: 'POST', body: { plan: 'package1', characters: 3, name: 'Packs',
+    phone: '0586665555', occasion: 'Birthday', brief: 'x', neededBy: dateAhead(40) } });
+  const before = (await order()).data.order;
+
+  const { prices, packages } = (await admin('/api/admin/pricing')).data;
+  const save = (p, k) => admin('/api/admin/pricing', { method: 'PUT', body: { prices: p, packages: k } });
+  assert.equal((await customer('/api/admin/pricing', { method: 'PUT', body: { prices, packages } })).status, 403);
+  assert.equal((await save({ ...prices, package1: 1 }, packages)).status, 400);
+  const changed = { ...packages, package1: { ...packages.package1, name: 'Starter', characters: 3, discount: 50 } };
+  assert.equal((await save({ ...prices, package1: 700 }, changed)).status, 200);
+
+  const site = (await customer('/api/site')).data;
+  assert.equal(site.packages.package1.name, 'Starter');
+  const after = (await order()).data.order;
+  assert.equal(after.total, 650, '700 less 50, with the third character now included');
+  assert.equal(after.details.title, 'Starter');
+  const kept = (await customer('/api/orders')).data.orders.find((o) => o.id === before.id);
+  assert.equal(kept.total, before.total);
+  assert.match((await admin('/api/admin/pricing')).data.history[0].detail, /package1: 650 → 700/);
+
+  assert.equal((await save(prices, { ...packages, package1: { ...packages.package1, active: false } })).status, 200);
+  assert.equal((await order()).status, 400, 'a package off sale cannot be ordered');
+  await save(prices, packages);
+});
+
+test('products have statuses, sale prices, copies and an order, and sold ones are kept', async () => {
+  await db.run('DELETE FROM rate'); // earlier tests used up the sign-up allowance
+  const admin = await phoneUser('0500000001', 'Owner');
+  const customer = await phoneUser('0586665555', 'Packs');
+  const products = async () => (await admin('/api/admin/content/products')).data.items;
+  const shop = async () => (await customer('/api/site')).data.products;
+  const [first] = await products();
+  const edit = (body) => admin(`/api/admin/content/products/${first.id}`, { method: 'PATCH', body });
+
+  assert.equal((await edit({ promo_price: first.price })).status, 400);
+  assert.equal((await edit({ category: 'Nonsense' })).status, 400);
+  assert.equal((await edit({ state: 'published', promo_price: 20, category: 'Birthday', featured: true })).status, 200);
+  assert.equal((await shop())[0].id, first.id, 'featured comes first');
+  const bought = (await customer('/api/purchases', { method: 'POST', body: { productId: first.id, name: 'Packs', phone: '0586665555' } })).data.order;
+  assert.equal(bought.total, 20);
+
+  assert.equal((await admin(`/api/admin/content/products/${first.id}/duplicate`, { method: 'POST', body: {} })).status, 200);
+  const copy = (await products()).find((p) => p.title === `${first.title} (copy)`);
+  assert.equal(copy.state, 'draft');
+  assert.ok(!(await shop()).some((p) => p.id === copy.id));
+  const ids = (await products()).map((p) => p.id).reverse();
+  assert.equal((await admin('/api/admin/content/products/order', { method: 'POST', body: { ids } })).status, 200);
+  assert.deepEqual((await products()).map((p) => p.id), ids);
+
+  assert.equal((await admin(`/api/admin/content/products/${first.id}`, { method: 'DELETE' })).status, 409);
+  assert.equal((await edit({ state: 'archived' })).status, 200);
+  assert.ok(!(await shop()).some((p) => p.id === first.id));
+});

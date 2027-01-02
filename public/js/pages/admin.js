@@ -1,10 +1,12 @@
-import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, refreshSite, isVideo, uploadFile } from '../core.js';
+import { html, state, user, api, busy, toast, go, aed, when, needSignIn, refreshSite } from '../core.js';
 import { t } from '../i18n.js';
 import { shell, leaveAdmin, may, find, pendingBadge } from '../admin/shell.js';
 import { overviewPage } from '../admin/overview.js';
 import { ordersPage } from '../admin/orders.js';
 import { orderPage } from '../admin/order.js';
 import { transactionsPage } from '../admin/transactions.js';
+import { pricingPage } from '../admin/pricing.js';
+import { contentPage } from '../admin/content.js';
 
 const ROLES = { owner: 'Super Admin', orders: 'Order Manager', finance: 'Finance', support: 'Customer Support' };
 const roleOf = (u) => (u.role === 'admin' ? u.staff_role || 'owner' : 'customer');
@@ -30,102 +32,13 @@ export async function admin(root, [tab = 'dashboard', id]) {
     else if (key === 'transactions') await transactionsPage(content, actions);
     else if (key === 'orders' || key === 'approvals') await ordersPage(content, actions, key === 'approvals');
     else if (key === 'users') await usersTab(content);
-    else if (key === 'pricing') pricingTab(content);
+    else if (key === 'pricing') await pricingPage(content, reload);
     else if (key === 'settings') settingsTab(content);
     else if (key === 'notifications') await noticesTab(content);
-    else await contentTab(content, key);
+    else await contentPage(content, key, reload);
   } catch (error) {
     content.innerHTML = String(html`<p class="card glass" role="alert">${error.message}</p>`);
   }
-}
-
-// ---------- Portfolio, products, FAQs ----------
-const FORMS = {
-  works: { one: 'work', media: true, fields: [['title', 'Title', 'input', 120], ['description', 'Short description (optional)', 'textarea', 200]] },
-  products: { one: 'product', media: true, price: true, fields: [['title', 'Name', 'input', 120], ['description', 'Description', 'textarea', 500]] },
-  faqs: { one: 'question', fields: [['question', 'Question', 'input', 200], ['answer', 'Answer', 'textarea', 2000], ['topic', 'Tab name on the home page (optional)', 'input', 24]] },
-};
-
-/** Resolve to an error message if the chosen picture or video is not 9:16. */
-function checkShape(file) {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const video = file.type.startsWith('video/');
-    const el = document.createElement(video ? 'video' : 'img');
-    const finish = (message) => { URL.revokeObjectURL(url); resolve(message); };
-    el.addEventListener(video ? 'loadedmetadata' : 'load', () => {
-      const w = el.videoWidth || el.naturalWidth;
-      const h = el.videoHeight || el.naturalHeight;
-      finish(Math.abs(w / h - 9 / 16) > 0.02 ? `That file is ${w}×${h}. Use a 9:16 file, such as 1080×1920.` : '');
-    });
-    el.addEventListener('error', () => finish('')); // this browser cannot read it; the server still checks the type
-    el.src = url;
-  });
-}
-
-async function contentTab(body, kind) {
-  const spec = FORMS[kind];
-  const { items } = await api(`/admin/content/${kind}`);
-  const form = (item) => html`
-    <form class="editor" data-id="${item?.id || ''}">
-      <div class="fields">
-        ${spec.fields.map(([name, label, tag, max]) => tag === 'textarea'
-          ? html`<label class="wide">${label}<textarea name="${name}" rows="3" maxlength="${max}">${item?.[name]}</textarea></label>`
-          : html`<label class="wide">${label}<input name="${name}" maxlength="${max}" required value="${item?.[name]}"></label>`)}
-        ${spec.price && html`<label>Price in AED<input name="price" type="number" min="2" step="1" required value="${item?.price}"></label>`}
-        <label>Position (lowest first)<input name="sort" type="number" step="1" value="${item?.sort ?? items.length}"></label>
-        ${spec.media && html`<label class="wide">${item ? 'Replace preview' : 'Preview'} (9:16 image or video)<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" ${item ? '' : 'required'}></label>`}
-        ${spec.price && html`<label class="wide">File the buyer downloads ${item?.delivery_name ? `(now: ${item.delivery_name})` : '(optional)'}<input name="delivery" type="file"></label>`}
-        <label class="check"><input type="checkbox" name="active" ${item?.active === 0 ? '' : 'checked'}> Show on the site</label>
-      </div>
-      <div class="actions">
-        <button class="btn small">${item ? 'Save changes' : `Add ${spec.one}`}</button>
-        ${item && html`<button type="button" class="btn small danger" data-delete>Delete</button>`}
-      </div>
-    </form>`;
-
-  body.innerHTML = String(html`
-    <details class="glass card"><summary>Add a ${spec.one}</summary>${form(null)}</details>
-    ${items.map((item) => html`
-      <details class="glass card item">
-        <summary>
-          ${item.media && html`<span class="thumb">${media(item.media, '')}</span>`}
-          <span>${item.word || item.title || item.question}${spec.price && `, ${aed(item.price)}`}${item.active ? '' : ' (hidden)'}</span>
-        </summary>
-        ${form(item)}
-      </details>`)}`);
-
-  body.querySelectorAll('form').forEach((el) => {
-    const { id } = el.dataset;
-    el.addEventListener('submit', (event) => {
-      event.preventDefault();
-      busy(el.querySelector('button'), async () => {
-        const data = Object.fromEntries([...new FormData(el)].filter(([, value]) => typeof value === 'string'));
-        data.active = el.elements.active.checked;
-        const download = el.elements.delivery?.files[0];
-        const file = el.elements.media?.files[0];
-        const problem = file && await checkShape(file);
-        if (problem) throw new Error(problem);
-        if (file && isVideo(file.name)) toast('Uploading video…');
-        else if (file || download) toast('Uploading…');
-        if (file) data.mediaKey = await uploadFile(file, 'media');
-        if (download) data.deliveryKey = await uploadFile(download, 'delivery');
-        await api(`/admin/content/${kind}${id ? `/${id}` : ''}`, { method: id ? 'PATCH' : 'POST', body: data });
-        await refreshSite();
-        toast('Saved.');
-        reload();
-      });
-    });
-    el.querySelector('[data-delete]')?.addEventListener('click', (event) => {
-      if (!confirm(t(`Delete this ${spec.one}? This cannot be undone.`))) return;
-      busy(event.target, async () => {
-        await api(`/admin/content/${kind}/${id}`, { method: 'DELETE' });
-        await refreshSite();
-        toast('Deleted.');
-        reload();
-      });
-    });
-  });
 }
 
 // ---------- Accounts ----------
@@ -179,39 +92,13 @@ async function usersTab(body) {
 }
 
 // ---------- Settings ----------
-const PRICE_LABELS = {
-  package1: 'Essential package', package2: 'Signature package', package3: 'Luxury package',
-  customBase: 'Own package: video and 2 characters', extraCharacter: 'Each extra character',
-  customLogo: 'Custom logo', image: 'Own package: custom digital card',
-  express: 'Express delivery (under 30 days)',
-};
-
-/** Prices and contact details are saved together, so each screen sends the other's as they are. */
+/** Contact details and policies. */
 function saveSettings(form, changes) {
-  const { prices, whatsapp, instagram } = state.site;
   return busy(form.querySelector('button'), async () => {
-    await api('/admin/settings', { method: 'PUT', body: { prices, whatsapp: `+${whatsapp}`, instagram, ...changes } });
+    await api('/admin/settings', { method: 'PUT', body: changes });
     await refreshSite();
     toast('Settings saved.');
     reload();
-  });
-}
-
-function pricingTab(body) {
-  const { prices } = state.site;
-  body.innerHTML = String(html`
-    <form class="glass card">
-      <h2 class="h3">Prices in AED</h2>
-      <div class="fields">
-        ${Object.entries(PRICE_LABELS).map(([k, label]) => html`<label>${label}<input type="number" min="0" step="1" required name="${k}" value="${prices[k]}"></label>`)}
-      </div>
-      <p>Orders already placed keep the prices they were placed at.</p>
-      <button class="btn small">Save prices</button>
-    </form>`);
-  body.querySelector('form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!confirm(t('Change the prices customers see from now on?'))) return;
-    saveSettings(event.target, { prices: Object.fromEntries(new FormData(event.target)) });
   });
 }
 

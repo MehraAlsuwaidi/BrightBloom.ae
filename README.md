@@ -73,6 +73,10 @@ Customers accept the payment terms before each payment, and that acceptance is r
 in `public/js/pricing.js`, change `TERMS_VERSION` too. Refunds are sent in Ziina; record them on the order so the
 figures and the download lock stay right. Add your refund and cancellation policy under **Admin → Settings**.
 
+**Admin → Packages & Pricing** changes prices, discounts and what each package includes, and keeps a history.
+Orders already placed keep their prices. **Admin → Products**: only published designs are on the site. A design that
+has orders can be archived, not deleted.
+
 A download unlocks only when the order is paid. For cash or bank transfer, use **Mark AED … as received**. Staff roles are set under **Admin → Accounts & Permissions**; addresses in `ADMIN_EMAILS` are always Super Admin.
 Ready-made designs skip approval.
 

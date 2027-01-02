@@ -2,7 +2,7 @@ import { createClient } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_PRICES } from '../public/js/pricing.js';
+import { DEFAULT_PRICES, DEFAULT_PACKAGES } from '../public/js/pricing.js';
 import { HttpError } from './http.js';
 import { seed } from './seed.js';
 
@@ -68,6 +68,11 @@ const ADDED = [
   ['orders', 'refunded', 'INTEGER NOT NULL DEFAULT 0'], ['orders', 'payment_failed', 'INTEGER NOT NULL DEFAULT 0'],
   ['payments', 'type', "TEXT NOT NULL DEFAULT ''"], ['payments', 'state', "TEXT NOT NULL DEFAULT ''"],
   ['transactions', 'type', "TEXT NOT NULL DEFAULT ''"], ['transactions', 'note', "TEXT NOT NULL DEFAULT ''"],
+  ['products', 'state', "TEXT NOT NULL DEFAULT ''"], ['works', 'state', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'state', "TEXT NOT NULL DEFAULT ''"],
+  ['products', 'category', "TEXT NOT NULL DEFAULT ''"], ['products', 'type', "TEXT NOT NULL DEFAULT ''"],
+  ['products', 'promo_price', 'INTEGER NOT NULL DEFAULT 0'], ['products', 'needs', "TEXT NOT NULL DEFAULT ''"],
+  ['products', 'featured', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'category', "TEXT NOT NULL DEFAULT ''"],
+  ['works', 'featured', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'password_hash', 'TEXT'], ['users', 'staff_role', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
@@ -157,6 +162,7 @@ export const DEFAULT_SETTINGS = {
   whatsapp: '971527719930',
   instagram: 'https://www.instagram.com/brightbloom.ae/',
   refundPolicy: '',
+  packages: DEFAULT_PACKAGES,
 };
 
 /** Turso in production; a file on this computer otherwise. Both speak SQLite. */
@@ -207,6 +213,7 @@ export function openDb(config) {
       for (const row of await db.all('SELECT key, value FROM settings')) out[row.key] = JSON.parse(row.value);
       // A saved list may be older than a price added since.
       out.prices = { ...DEFAULT_PRICES, ...out.prices };
+      out.packages = Object.fromEntries(Object.entries(DEFAULT_PACKAGES).map(([k, p]) => [k, { ...p, ...out.packages?.[k] }]));
       // The stand-in number from before launch may have been saved along with other settings.
       if (out.whatsapp === '971500000000') out.whatsapp = DEFAULT_SETTINGS.whatsapp;
       return out;

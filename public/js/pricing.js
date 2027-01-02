@@ -1,4 +1,4 @@
-// Every price is in whole AED. The admin can change them under Settings.
+// Every price is in whole AED. The admin can change them under Packages & Pricing.
 export const DEFAULT_PRICES = {
   package1: 650,       // Essential: video, 2 characters, standard logo
   package2: 750,       // Signature: the same with a digital card
@@ -11,6 +11,28 @@ export const DEFAULT_PRICES = {
 };
 
 export const INCLUDED_CHARACTERS = 2;
+
+// The three packages. The admin can change these under Packages & Pricing; their prices are above.
+export const DEFAULT_PACKAGES = {
+  package1: { name: 'Essential', description: '', items: ['Personalised video', '2 characters', 'Standard logo'],
+    characters: 2, logo: 'normal', card: false, discount: 0, active: true, sort: 1 },
+  package2: { name: 'Signature', description: '', items: ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'],
+    characters: 2, logo: 'normal', card: true, discount: 0, active: true, sort: 2 },
+  package3: { name: 'Luxury', description: '', items: ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'],
+    characters: 2, logo: 'custom', card: true, discount: 0, active: true, sort: 3 },
+};
+const LABELS = {
+  package1: 'Essential: video, 2 characters, standard logo',
+  package2: 'Signature: video, 2 characters, standard logo, standard digital card',
+  package3: 'Luxury: video, 2 characters, custom logo design, custom digital card',
+};
+/** The line a package puts on an order. An unchanged package keeps the wording it has always had. */
+function packageLabel(key, pkg) {
+  const usual = DEFAULT_PACKAGES[key];
+  return pkg.name === usual.name && pkg.items.join() === usual.items.join() ? LABELS[key] : `${pkg.name}: ${pkg.items.join(', ')}`;
+}
+/** Packages on sale, in the order they are shown, as [key, package] pairs. */
+export const onSale = (packages = DEFAULT_PACKAGES) => Object.entries(packages).filter(([, p]) => p.active).sort((a, b) => a[1].sort - b[1].sort);
 export const MAX_CHARACTERS = 10;
 
 // Days from today: the soonest we take, where the usual delivery starts, and the latest.
@@ -69,10 +91,15 @@ export const PLANS = {
 };
 
 /** What Luxury costs less than buying its services one by one. */
-export const luxurySaving = (p) => Math.max(0, p.customBase + p.image + p.customLogo - p.package3);
+export function luxurySaving(p, packages = DEFAULT_PACKAGES) {
+  const pkg = packages.package3;
+  // The comparison only holds while Luxury is exactly those three services.
+  if (pkg.logo !== 'custom' || !pkg.card || pkg.characters !== INCLUDED_CHARACTERS) return 0;
+  return Math.max(0, p.customBase + p.image + p.customLogo - (p.package3 - pkg.discount));
+}
 
 /** The one place an order total is worked out. The browser and the server both use it. */
-export function quote(selection, prices) {
+export function quote(selection, prices, packages = DEFAULT_PACKAGES) {
   const { plan, logo = 'normal', image = false } = selection;
   if (!Object.hasOwn(PLANS, plan)) throw new Error('Choose a package or Custom.');
   // Every package has a video. In your own package it can be left out.
@@ -84,13 +111,17 @@ export function quote(selection, prices) {
 
   const lines = [];
   const add = (label, amount) => lines.push({ label, amount });
+  const pkg = plan === 'custom' ? null : packages[plan];
+  if (pkg && !pkg.active) throw new Error('That package is not available.');
+  const included = pkg?.characters ?? INCLUDED_CHARACTERS;
 
-  if (plan === 'package1') add('Essential: video, 2 characters, standard logo', prices.package1);
-  if (plan === 'package2') add('Signature: video, 2 characters, standard logo, standard digital card', prices.package2);
-  if (plan === 'package3') add('Luxury: video, 2 characters, custom logo design, custom digital card', prices.package3);
+  if (pkg) {
+    add(packageLabel(plan, pkg), prices[plan]);
+    if (pkg.discount > 0) add('Package discount', -pkg.discount);
+  }
   if (plan === 'custom' && video) add('Personalised video, up to 2 characters', prices.customBase);
 
-  const extra = video ? Math.max(0, characters - INCLUDED_CHARACTERS) : 0;
+  const extra = video ? Math.max(0, characters - included) : 0;
   if (extra) add(`Extra characters × ${extra}`, extra * prices.extraCharacter);
 
   if (plan === 'custom') {

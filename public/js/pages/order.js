@@ -1,6 +1,6 @@
 // The order page: choose a package, personalise it, then check it over and send it.
 import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reducedMotion } from '../core.js';
-import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress, showDate, paymentTerms, depositFor, TERMS, TERMS_VERSION } from '../pricing.js';
+import { quote, luxurySaving, onSale, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress, showDate, paymentTerms, depositFor, TERMS, TERMS_VERSION } from '../pricing.js';
 import { dateField, dateFieldMarkup } from '../date-field.js';
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
@@ -25,15 +25,10 @@ const termsNote = (total, express) => html`<b>${`Due on approval: ${aed(depositF
 export const chooseService = (choice) => saveDraft({ ...choice, step: 1 });
 
 const STEPS = ['Choose package', 'Personalise', 'Review & submit'];
-const PACKAGES = {
-  package1: { name: 'Essential', art: 'services/essential.webp', logo: 'normal', card: false,
-    items: ['Personalised video', '2 characters', 'Standard logo'] },
-  package2: { name: 'Signature', art: 'services/signature.webp', logo: 'normal', card: true,
-    items: ['Personalised video', '2 characters', 'Standard logo', 'Standard digital card'] },
-  package3: { name: 'Luxury', art: 'services/luxury.webp', logo: 'custom', card: true,
-    items: ['Personalised video', '2 characters', 'Custom logo design', 'Custom digital card'] },
-  custom: { name: 'Custom', art: 'order/palette.webp', items: ['Choose your own services'] },
-};
+// Each package keeps its own emblem; what it is called and holds comes from the admin.
+const ART = { package1: 'services/essential.webp', package2: 'services/signature.webp', package3: 'services/luxury.webp' };
+const CUSTOM = { name: 'Custom', art: 'order/palette.webp', items: ['Choose your own services'] };
+const countItem = /^\d+ characters?$/i;
 const MAX_NAMES = 10;
 const namesOf = (d) => d.nameList.slice(0, d.nameCount).map((n) => n.trim());
 /** The written parts of a request, in the order the form asks for them. */
@@ -59,7 +54,10 @@ const phoneOk = (value) => /^(\+[1-9]\d{7,14}|00\d{8,16}|05\d{8}|5\d{8}|971\d{8,
 const megabytes = (n) => `${(n / 1048576).toFixed(n < 1048576 ? 2 : 1)} MB`;
 
 export function order(root) {
-  const { prices, occasions, uploadRules } = state.site;
+  const { prices, packages, occasions, uploadRules } = state.site;
+  const PACKAGES = { ...Object.fromEntries(onSale(packages).map(([k, p]) => [k, { ...p, art: ART[k] }])), custom: CUSTOM };
+  const includedIn = (plan) => packages[plan]?.characters ?? INCLUDED_CHARACTERS;
+  const priceOf = (plan) => prices[plan] - (packages[plan]?.discount || 0);
   const me = user();
   const saved = loadDraft();
   const d = {
@@ -76,7 +74,7 @@ export function order(root) {
     if (d.colours) d.story = [d.story, `Colours and theme: ${d.colours}`].filter(Boolean).join('\n');
     d.colours = [];
   }
-  if (!PACKAGES[d.plan]) d.plan = 'package1';
+  if (!PACKAGES[d.plan]) d.plan = Object.keys(PACKAGES)[0];
   if (!occasions.includes(d.occasion)) d.occasion = '';
   // What the account knows fills the gaps, and never replaces what was typed.
   d.name = saved.name || me?.name || '';
@@ -92,7 +90,7 @@ export function order(root) {
         <span class="pkg-body">
           <img class="pkg-art" src="/assets/${p.art}" alt="" width="420" height="420" data-dust="emblem">
           <b data-clear>${p.name}</b>
-          <strong data-clear>${plan === 'custom' ? `From ${aed(startingAt)}` : aed(prices[plan])}</strong>
+          <strong data-clear>${plan === 'custom' ? `From ${aed(startingAt)}` : aed(priceOf(plan))}</strong>
           <span class="pkg-items" data-clear>${p.items.map((i) => html`<span>${i}</span>`)}</span>
           <span class="pkg-mark" aria-hidden="true">${icon('M5 12.500l4.500 4.500L19 7.500')}</span>
         </span>
@@ -157,7 +155,7 @@ export function order(root) {
                     <output data-characters aria-live="polite"></output>
                     <button type="button" class="orb step-btn" data-count="1" aria-label="More characters">+</button>
                   </div>
-                  <p>Up to ${INCLUDED_CHARACTERS} characters included. ${aed(prices.extraCharacter)} per additional character.</p>
+                  <p data-people-note></p>
                 </fieldset>
               </div>
               <a class="orb mini back-link" href="/services"><span class="arrow" aria-hidden="true">←</span> Back to services</a>
@@ -326,7 +324,7 @@ export function order(root) {
   };
   const price = () => {
     try {
-      return quote({ ...chosen(), neededBy: d.neededBy }, prices);
+      return quote({ ...chosen(), neededBy: d.neededBy }, prices, packages);
     } catch {
       return { lines: [], total: 0 };
     }
@@ -340,14 +338,15 @@ export function order(root) {
       choice.video && ['Personalised video', aed(prices.customBase)],
       choice.image && ['Custom digital card', aed(prices.image)],
       choice.logo === 'custom' && ['Custom logo', aed(prices.customLogo)],
-    ] : [[`${PACKAGES[d.plan].name} package`, aed(prices[d.plan])]]).filter(Boolean);
+    ] : [[`${PACKAGES[d.plan].name} package`, aed(prices[d.plan])],
+      packages[d.plan].discount > 0 && ['Package discount', `− ${aed(packages[d.plan].discount)}`]]).filter(Boolean);
     const included = own
       ? [choice.logo === 'normal' && 'Standard logo']
-      : PACKAGES[d.plan].items.filter((i) => i !== '2 characters');
+      : PACKAGES[d.plan].items.filter((i) => !countItem.test(i));
     const extras = [];
     if (choice.video) {
-      included.push(characterCount(Math.min(d.characters, INCLUDED_CHARACTERS)));
-      const extra = d.characters - INCLUDED_CHARACTERS;
+      included.push(characterCount(Math.min(d.characters, includedIn(d.plan))));
+      const extra = d.characters - includedIn(d.plan);
       if (extra > 0) extras.push([`Extra characters × ${extra}`, aed(extra * prices.extraCharacter)]);
     }
     if (isExpress(d.neededBy)) extras.push(['Express delivery', aed(prices.express)]);
@@ -383,6 +382,7 @@ export function order(root) {
     })}`);
     $('[data-people]').hidden = !choice.video;
     $('[data-characters]').textContent = d.characters;
+    $('[data-people-note]').textContent = `Up to ${includedIn(d.plan)} characters included. ${aed(prices.extraCharacter)} per additional character.`;
     $('[data-count="-1"]').disabled = d.characters <= 1;
     $('[data-count="1"]').disabled = d.characters >= MAX_CHARACTERS;
     $('[data-files-title]').textContent = choice.video || choice.image ? 'Reference photos and logo' : 'Your current logo or ideas';
@@ -394,7 +394,7 @@ export function order(root) {
     const rows = String(summaryRows());
     page.querySelector('.osum [data-lines]').innerHTML = rows;
     bar.querySelector('[data-lines]').innerHTML = rows;
-    const saving = d.plan === 'package3' ? luxurySaving(prices) : 0;
+    const saving = d.plan === 'package3' ? luxurySaving(prices, packages) : 0;
     $('[data-saving]').hidden = !saving;
     $('[data-saving]').textContent = `You save ${aed(saving)}`;
     countTo($('[data-total]'), q.total, aed);
@@ -577,7 +577,7 @@ export function order(root) {
     root.innerHTML = String(html`
       <section class="section done">
         <div class="done-bloom" aria-hidden="true" data-dust="emblem">
-          <img src="/assets/services/${d.plan === 'custom' ? 'essential' : PACKAGES[d.plan].name.toLowerCase()}.webp" alt="">
+          <img src="/assets/${d.plan === 'custom' ? 'services/essential.webp' : PACKAGES[d.plan].art}" alt="">
           ${Array.from({ length: 14 }, (_, i) => html`<i style="--a:${i * 26}deg;--r:${90 + (i % 3) * 26}px;--t:${(i % 5) * 0.08}s"></i>`)}
         </div>
         <h1 tabindex="-1">Your Story Begins Here</h1>
@@ -700,6 +700,9 @@ export function order(root) {
   };
 }
 
+export const productPrice = (p) => (p.promo_price > 0 && p.promo_price < p.price
+  ? html`<s>${aed(p.price)}</s> ${aed(p.promo_price)}` : aed(p.price));
+
 /** Buying a ready-made design: confirm details, then go to Ziina. */
 export function buy(root, [id]) {
   const product = state.site.products.find((p) => p.id === Number(id));
@@ -716,7 +719,8 @@ export function buy(root, [id]) {
         <figure class="frame">${media(product.media, product.title, { autoplay: true })}</figure>
         <form class="glass card">
           <p>${product.description}</p>
-          <p class="price-big">${aed(product.price)}</p>
+          <p class="price-big">${productPrice(product)}</p>
+          ${product.needs && html`<p>${product.needs}</p>`}
           <div class="fields">
             <label>Your name<input name="name" required maxlength="80" value="${me.name}"></label>
             <label>Mobile number<input name="phone" type="tel" required placeholder="050 123 4567" value="${me.phone || ''}"></label>

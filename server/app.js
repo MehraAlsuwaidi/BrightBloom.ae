@@ -97,16 +97,16 @@ export function createApp(config) {
   };
 
   api.get('/site', async (req, res) => {
-    const [{ prices, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
+    const [{ prices, packages, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
       db.settings(),
       db.all('SELECT id, word, subtitle, media FROM slides WHERE active = 1 ORDER BY sort, id'),
-      db.all('SELECT id, title, description, media FROM works WHERE active = 1 ORDER BY sort, id'),
-      db.all('SELECT id, title, description, price, media FROM products WHERE active = 1 ORDER BY sort, id'),
+      db.all('SELECT id, title, description, category, featured, media FROM works WHERE active = 1 ORDER BY featured DESC, sort, id'),
+      db.all('SELECT id, title, description, price, promo_price, category, needs, media FROM products WHERE active = 1 ORDER BY featured DESC, sort, id'),
       db.all('SELECT id, question, answer, topic FROM faqs WHERE active = 1 ORDER BY sort, id'),
     ]);
     res.json({
       user: publicUser(req.user),
-      prices, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
+      prices, packages, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
       googleClientId: config.googleClientId,
       demo: config.demo,
       slides, works, products, faqs,
