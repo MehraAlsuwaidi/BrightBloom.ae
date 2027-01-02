@@ -1,6 +1,7 @@
 // The order page: choose a package, personalise it, then check it over and send it.
 import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reducedMotion } from '../core.js';
-import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress } from '../pricing.js';
+import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress, showDate } from '../pricing.js';
+import { dateField, dateFieldMarkup } from '../date-field.js';
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
 import { colourPicker, swatchRow } from '../colour-picker.js';
@@ -183,10 +184,7 @@ export function order(root) {
                 <fieldset class="group">
                   <legend data-clear>Request details</legend>${rule}
                   <div class="stack">
-                    <div data-clear>
-                      <label class="date">Delivery date (subject to approval)<input name="neededBy" type="date" required min="${dateAhead(DELIVERY.min)}" max="${dateAhead(DELIVERY.max)}" value="${d.neededBy}" aria-describedby="date-rule err-neededBy">${problem('neededBy')}</label>
-                      <p class="date-rule" id="date-rule">${`Choose ${DELIVERY.min} to ${DELIVERY.max} days from today. Sooner than ${DELIVERY.standard} days is express, ${aed(prices.express)} extra.`}</p>
-                    </div>
+                    <div data-clear>${dateFieldMarkup(d.neededBy, prices.express, problem('neededBy'))}</div>
                     <div class="name-field" role="group" aria-labelledby="names-label" data-clear>
                       <div class="name-count">
                         <span class="colour-label" id="names-label">Number of names</span>
@@ -283,6 +281,7 @@ export function order(root) {
     colours: d.colours,
     onChange: (list) => { d.colours = list; saveDraft({ ...d, step }); },
   });
+  const delivery = dateField($('[data-date-field]'), { fee: prices.express });
   const stepBubble = attachBubble(stepsNav.querySelector('ol'), 'order-steps', '.step:not(:disabled)', (row) => row.querySelector('[aria-current]'));
   const logoBubble = attachBubble($('.segments'), 'order-logo', 'label',
     (row) => row.querySelector('input:checked')?.closest('label'));
@@ -447,7 +446,8 @@ export function order(root) {
     const el = $(`[data-error="${name}"]`);
     el.textContent = message;
     el.hidden = !message;
-    if (form.elements[name] instanceof HTMLElement) form.elements[name].setAttribute('aria-invalid', String(Boolean(message)));
+    if (name === 'neededBy') delivery.invalid(Boolean(message));
+    else if (form.elements[name] instanceof HTMLElement) form.elements[name].setAttribute('aria-invalid', String(Boolean(message)));
   }
   const WRONG = {
     name: () => !d.name.trim() && 'Enter your name.',
@@ -476,7 +476,7 @@ export function order(root) {
     }
     if (first) {
       const el = first === 'names' ? empty[0] : form.elements[first]?.[0] || form.elements[first] || $('[data-browse]');
-      el?.focus({ preventScroll: true });
+      if (first === 'neededBy') delivery.focus(); else el?.focus({ preventScroll: true });
       glideTo($(`[data-error="${first}"]`).closest('.group'));
     }
     return !first;
@@ -511,7 +511,7 @@ export function order(root) {
         <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>`)}
       ${part('Occasion category', 2, facts([['Occasion', d.occasion]]))}
       ${part('Contact details', 2, facts([['Full name', d.name], ['Mobile number', d.phone]]))}
-      ${part('Request details', 2, html`${facts([['Delivery date', d.neededBy], ['Names', namesOf(d).join(', ')]])}
+      ${part('Request details', 2, html`${facts([['Delivery date', showDate(d.neededBy)], ['Names', namesOf(d).join(', ')]])}
         ${d.colours.length > 0 && html`
         <p class="review-brief"><small>Preferred colours</small></p>
         ${swatchRow(d.colours)}`}${briefParts(d).filter(([label]) => label !== 'Names').map(([label, value]) => html`
@@ -532,6 +532,7 @@ export function order(root) {
     page.querySelectorAll('.wiz-step').forEach((el) => { el.hidden = Number(el.dataset.step) !== step; });
     $('[data-pkgs]').hidden = step !== 1;
     palette.close();
+    delivery.close();
     const gap = firstGap();
     stepsNav.querySelectorAll('.step').forEach((button) => {
       const n = Number(button.dataset.go);
@@ -666,7 +667,7 @@ export function order(root) {
   page.addEventListener('click', click);
   bar.addEventListener('click', click);
   // The bar makes way for the keyboard.
-  const typing = (e) => bar.classList.toggle('is-away', e.type === 'focusin' && e.target.matches('input:not([type=radio],[type=checkbox]), textarea'));
+  const typing = (e) => bar.classList.toggle('is-away', e.type === 'focusin' && e.target.matches('input:not([type=radio],[type=checkbox],[readonly]), textarea'));
   form.addEventListener('focusin', typing);
   form.addEventListener('focusout', typing);
 
@@ -682,6 +683,7 @@ export function order(root) {
   return () => {
     stopDust();
     palette.destroy();
+    delivery.destroy();
     endTips();
     bar.remove();
     document.body.classList.remove('has-orderbar', 'bar-open');

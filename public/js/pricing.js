@@ -19,6 +19,9 @@ export const DELIVERY = { min: 14, standard: 30, max: 60 };
 /** The date that many days from today in the UAE, as YYYY-MM-DD. */
 export const dateAhead = (days) => new Date(Date.now() + (4 + days * 24) * 3_600_000).toISOString().slice(0, 10);
 
+/** YYYY-MM-DD as customers read it, DD-MM-YYYY. */
+export const showDate = (iso) => String(iso || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
+
 /** Why this delivery date cannot be taken, or '' if it can. */
 export function deliveryProblem(date) {
   const real = /^\d{4}-\d{2}-\d{2}$/.test(date || '') && !Number.isNaN(Date.parse(date))

@@ -1,6 +1,7 @@
 import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, refreshSite, isVideo, uploadFile } from '../core.js';
 import { t } from '../i18n.js';
 import { swatchRow } from '../colour-picker.js';
+import { showDate } from '../pricing.js';
 
 const TABS = [
   ['dashboard', 'Dashboard'], ['orders', 'Orders'], ['works', 'Portfolio'], ['products', 'Products'],
@@ -68,7 +69,7 @@ async function ordersTab(body) {
             <div><dt>Account</dt><dd>${o.account_email || o.account_phone}</dd></div>
             <div><dt>Total</dt><dd>${aed(o.total)}</dd></div>
             ${o.details.occasion && html`<div><dt>Occasion</dt><dd>${o.details.occasion}</dd></div>`}
-            ${o.details.neededBy && html`<div><dt>Needed by</dt><dd>${o.details.neededBy}</dd></div>`}
+            ${o.details.neededBy && html`<div><dt>Needed by</dt><dd dir="ltr">${showDate(o.details.neededBy)}</dd></div>`}
             ${o.details.characters && html`<div><dt>Characters</dt><dd>${o.details.characters}</dd></div>`}
           </dl>
           <p class="breakdown">${o.details.lines.map((l) => `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}`).join(t(', '))}</p>
