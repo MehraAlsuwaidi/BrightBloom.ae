@@ -82,6 +82,10 @@ Upload a preview for the customer to approve; pictures are watermarked, videos a
 mark the design completed, then **Release** it. The customer can download once it is released and paid in full.
 Closed dates are set under **Admin → Settings**.
 
+**Designs and figures.** **Recent Work** (home page), **Customized Designs** and **Pre-made Designs** are managed
+separately; only pre-made designs have prices. **Analytics** shows revenue, products, customers and studio figures
+for any dates, with CSV export.
+
 **Customers and team.** **Admin → Customers** lists customers with their orders, notes and messages.
 **Accounts & Permissions** adds team members with a temporary password. The team is reminded of close and late
 deliveries inside the app; customers can switch off announcements but not updates about their own orders.

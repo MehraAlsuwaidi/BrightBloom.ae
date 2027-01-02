@@ -54,7 +54,7 @@ export function customerRoutes(router, { db, orders, needs, audit, allOrders }) 
       // What was said, either way.
       db.all(`SELECT e.order_id, e.type, e.summary, e.data, e.created_at, u.name FROM order_events e
         JOIN orders o ON o.id = e.order_id LEFT JOIN users u ON u.id = e.user_id
-        WHERE o.user_id = ? AND e.type IN ('message', 'reply', 'revision_request', 'preview_approved', 'approval')
+        WHERE o.user_id = ? AND e.type IN ('message', 'reply', 'revision_request', 'preview_approved', 'approve', 'revision', 'decline', 'hold')
         ORDER BY e.id DESC LIMIT 100`, user.id),
       db.all(`SELECT n.kind, n.body, n.created_at, u.name FROM customer_notes n LEFT JOIN users u ON u.id = n.author_id
         WHERE n.user_id = ? ORDER BY n.id DESC LIMIT 100`, user.id),

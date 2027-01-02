@@ -199,12 +199,18 @@ a.adm-kpi:hover { border-color: var(--gold); }
 .adm-package legend { padding: 0 6px; font-weight: 600; }
 .adm-item { display: grid; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .adm-item small { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 400; }
-.adm-move { display: flex; gap: 4px; margin-inline-start: auto; }
+.adm-move { display: flex; gap: 4px; flex: none; padding-top: 14px; }
+.adm-row { display: flex; gap: 8px; align-items: flex-start; }
+.adm-row > .item { flex: 1; min-width: 0; }
+.adm-row[hidden] { display: none; }
+@media (max-width: 500px) { .adm-move { flex-direction: column; } }
 .adm-move button { width: 34px; height: 34px; background: #fff; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; color: inherit; }
 .adm-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 12px; align-items: start; }
 .adm-gallery .item:not([open]) summary { flex-direction: column; align-items: stretch; }
 .adm-gallery .item:not([open]) .thumb { width: 100%; height: auto; aspect-ratio: 9 / 16; }
-.adm-gallery .item[open] { grid-column: 1 / -1; }
+.adm-gallery .adm-row { flex-direction: column; align-items: stretch; }
+.adm-gallery .adm-move { flex-direction: row; justify-content: center; padding-top: 0; }
+.adm-gallery .adm-row:has(.item[open]) { grid-column: 1 / -1; }
 
 /* Studio: board, calendar and files */
 .adm-file { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
@@ -233,7 +239,7 @@ a.adm-kpi:hover { border-color: var(--gold); }
 .adm-weekday { padding: 4px; font-size: 12px; text-align: center; }
 .adm-day { min-width: 0; min-height: 96px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
 .adm-cal.is-week .adm-day { min-height: 260px; }
-.adm-day.is-outside { opacity: 0.45; }
+.adm-day.is-outside { background-color: #f6f1ee; }
 .adm-day.is-off { background: repeating-linear-gradient(135deg, #fff 0 6px, #f3ecec 6px 12px); }
 .adm-day.is-today { border: 2px solid #70263e; }
 .adm-day-full { display: none; }
@@ -252,3 +258,24 @@ a.adm-kpi:hover { border-color: var(--gold); }
 .adm-weekdays { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; }
 .adm-filter > * { min-width: 0; max-width: 100%; }
 .adm-who { min-width: 0; overflow-wrap: anywhere; }
+
+/* Analytics */
+#adm .adm-heading { margin: 22px 0 10px; font-size: 16px; }
+.adm-line { position: relative; height: 200px; margin: 10px 8px; }
+.adm-line svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.adm-line polyline { fill: none; stroke: #8e2f4e; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.adm-line .axis { stroke: var(--line); vector-effect: non-scaling-stroke; }
+.adm-line i { position: absolute; width: 16px; height: 16px; transform: translate(-50%, -50%); font-style: normal; }
+.adm-line i::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #8e2f4e; box-shadow: 0 0 0 2px #fff; opacity: 0; }
+.adm-line i:hover::after, .adm-line i:focus-visible::after, .adm-line i:only-of-type::after { opacity: 1; }
+.adm-line b { display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding: 4px 8px; border-radius: 8px; background: #3c0a1e; color: #fff; font-size: 12px; white-space: nowrap; z-index: 2; }
+.adm-line i:hover b, .adm-line i:focus b { display: block; }
+.adm-donut { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.adm-donut > div { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.adm-donut > div span { width: 88px; height: 88px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 600; }
+.adm-donut ul { flex: 1 1 180px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.adm-donut li { display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+.adm-donut li i { width: 10px; height: 10px; border-radius: 3px; }
+.adm-donut li em { grid-column: 2 / -1; font-style: normal; opacity: 0.7; }
+.adm-data { margin-top: 10px; font-size: 13px; }
+.adm-data summary { cursor: pointer; }

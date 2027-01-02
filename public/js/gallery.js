@@ -30,8 +30,8 @@ function picture({ media: src, title }) {
 
 
 /** The same heading, gallery and controls serve the home page and the Designs page. */
-export function gallery({ title = 'Recent Work', text = 'A glimpse of our latest stories and creations.', level = 2, viewAll = true } = {}) {
-  const { works } = state.site;
+export function gallery({ title = 'Recent Work', text = 'A glimpse of our latest stories and creations.', level = 2, viewAll = true, from = 'works' } = {}) {
+  const works = state.site[from];
   // A loop needs a few cards to go round, so a very short portfolio is repeated.
   const count = works.length && Math.max(works.length, Math.ceil(5 / works.length) * works.length);
   return html`
@@ -45,7 +45,7 @@ export function gallery({ title = 'Recent Work', text = 'A glimpse of our latest
         ${viewAll && html`<a class="view-all" href="/work"><span>View all</span> <span class="arrow" aria-hidden="true">→</span></a>`}
       </header>
       ${!count ? html`<p class="empty">New work is coming soon.</p>` : html`
-        <div class="flow" aria-roledescription="carousel" aria-label="${title}">
+        <div class="flow" data-from="${from}" aria-roledescription="carousel" aria-label="${title}">
           <div class="flow-stage" data-dust="frame">
             ${Array.from({ length: count }, (_, i) => {
               const work = works[i % works.length];
@@ -94,7 +94,7 @@ const clamp = gsap.utils.clamp;
 export function startGallery(root) {
   const flow = root.querySelector('.flow');
   if (!flow) return () => {};
-  const { works } = state.site;
+  const works = state.site[flow.dataset.from];
   const stage = flow.querySelector('.flow-stage');
   const cards = [...stage.querySelectorAll('.work')];
   const playButton = flow.querySelector('[data-flow-play]');

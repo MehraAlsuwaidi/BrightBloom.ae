@@ -569,3 +569,44 @@ test('customer records, new team members and notification choices', async () => 
   await admin(`/api/admin/users/${id}/signout`, { method: 'POST', body: {} });
   assert.equal((await sara('/api/admin/customers')).status, 401);
 });
+
+test('Recent Work and Customized Designs are kept apart, and analytics add up', async () => {
+  await db.run('DELETE FROM rate');
+  const admin = client();
+  await admin('/api/auth/login', { method: 'POST', body: { phone: '0500000001', password: 'test-password' } });
+  const site = async () => (await admin('/api/site')).data;
+  const before = await site();
+  assert.ok(before.works.length && before.customWorks.length, 'both galleries start with the samples');
+  const recent = (await admin('/api/admin/content/recent')).data.items;
+  const custom = (await admin('/api/admin/content/custom')).data.items;
+  assert.equal(recent.length, custom.length);
+  assert.equal((await admin(`/api/admin/content/custom/${recent[0].id}`, { method: 'DELETE' })).status, 404, 'not in that gallery');
+  assert.equal((await admin(`/api/admin/content/custom/${custom[0].id}`, { method: 'DELETE' })).status, 200);
+  const after = await site();
+  assert.equal(after.customWorks.length, before.customWorks.length - 1);
+  assert.equal(after.works.length, before.works.length);
+  assert.equal('price' in after.works[0], false);
+
+  const { data } = await admin('/api/admin/analytics?range=all');
+  const { total } = await db.get('SELECT SUM(amount) AS total FROM transactions');
+  assert.equal(data.now.net, total);
+  assert.equal(data.now.gross - data.now.refunds, data.now.net);
+  assert.equal(data.revenue.deposits + data.revenue.finals + data.revenue.inFull, data.now.gross);
+  assert.equal(data.series.reduce((s, p) => s + p.amount, 0), data.now.net);
+  assert.equal(data.previous, null);
+  assert.notEqual(data.studio.approvalHours, null);
+  assert.notEqual(data.studio.productionDays, null);
+  assert.ok((await admin('/api/admin/analytics?range=30d')).data.previous);
+  const customer = await phoneUser('0586660001', 'Lulu');
+  assert.equal((await customer('/api/admin/analytics')).status, 403);
+});
+
+test('the two payments of an odd total add back to it in whole dirhams', async () => {
+  const { paymentPlan } = await import('../public/js/pricing.js');
+  for (const total of [3, 751, 1001, 1249]) {
+    const first = paymentPlan({ total, paid: 0, status: 'approved', kind: 'custom', payment_status: 'unpaid' }, false);
+    const rest = paymentPlan({ total, paid: first.due, status: 'completed', kind: 'custom', payment_status: 'part' }, false);
+    assert.ok(Number.isInteger(first.due) && Number.isInteger(rest.due), `${total}`);
+    assert.equal(first.due + rest.due, total);
+  }
+});

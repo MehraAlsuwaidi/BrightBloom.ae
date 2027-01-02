@@ -80,7 +80,7 @@ const ADDED = [
   ['works', 'featured', 'INTEGER NOT NULL DEFAULT 0'],
   ['orders', 'due_date', "TEXT NOT NULL DEFAULT ''"], ['orders', 'released_at', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'preview_answer', "TEXT NOT NULL DEFAULT ''"],
-  ['notifications', 'category', "TEXT NOT NULL DEFAULT 'orders'"], ['users', 'muted', "TEXT NOT NULL DEFAULT ''"],
+  ['works', 'gallery', "TEXT NOT NULL DEFAULT ''"], ['notifications', 'category', "TEXT NOT NULL DEFAULT 'orders'"], ['users', 'muted', "TEXT NOT NULL DEFAULT ''"],
   ['users', 'password_hash', 'TEXT'], ['users', 'staff_role', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
@@ -159,6 +159,25 @@ async function openLedger(client) {
         SELECT id, CASE WHEN payment_status = 'paid' THEN total ELSE paid END, 'earlier', updated_at
         FROM orders WHERE payment_status = 'paid' OR paid > 0`);
       await tx.execute("UPDATE payments SET counted = 1 WHERE order_id IN (SELECT id FROM orders WHERE payment_status = 'paid')");
+    }
+    await tx.commit();
+  } finally {
+    tx.close();
+  }
+}
+
+/**
+ * Recent Work and Customized Designs were one list. Each now has its own, so what was there is
+ * copied once into both. Runs after the starting content, so a new site gets both too.
+ */
+async function splitGalleries(client) {
+  const tx = await client.transaction('write');
+  try {
+    const claimed = await tx.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('galleries-1', 'true')");
+    if (claimed.rowsAffected) {
+      const columns = 'title, media, description, active, sort, state, category, featured';
+      await tx.execute(`INSERT INTO works (${columns}, gallery) SELECT ${columns}, 'custom' FROM works WHERE gallery = '' ORDER BY id`);
+      await tx.execute("UPDATE works SET gallery = 'recent' WHERE gallery = ''");
     }
     await tx.commit();
   } finally {
@@ -264,6 +283,7 @@ export function openDb(config) {
         await openLedger(connect());
         await splitStatuses(connect());
         await releaseEarlierFiles(connect());
+        await splitGalleries(connect());
       })().catch((error) => { starting = null; throw error; });
       return starting;
     },

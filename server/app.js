@@ -99,10 +99,10 @@ export function createApp(config) {
   };
 
   api.get('/site', async (req, res) => {
-    const [{ prices, packages, daysOff, reminderDays, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
+    const [{ prices, packages, daysOff, reminderDays, whatsapp, instagram, refundPolicy }, slides, gallery, products, faqs] = await Promise.all([
       db.settings(),
       db.all('SELECT id, word, subtitle, media FROM slides WHERE active = 1 ORDER BY sort, id'),
-      db.all('SELECT id, title, description, category, featured, media FROM works WHERE active = 1 ORDER BY featured DESC, sort, id'),
+      db.all('SELECT id, title, description, category, featured, media, gallery FROM works WHERE active = 1 ORDER BY featured DESC, sort, id'),
       db.all('SELECT id, title, description, price, promo_price, category, needs, media FROM products WHERE active = 1 ORDER BY featured DESC, sort, id'),
       db.all('SELECT id, question, answer, topic FROM faqs WHERE active = 1 ORDER BY sort, id'),
     ]);
@@ -111,7 +111,8 @@ export function createApp(config) {
       prices, packages, daysOff, reminderDays, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
       googleClientId: config.googleClientId,
       demo: config.demo,
-      slides, works, products, faqs,
+      slides, products, faqs,
+      works: gallery.filter((w) => w.gallery === 'recent'), customWorks: gallery.filter((w) => w.gallery === 'custom'),
     });
   });
 

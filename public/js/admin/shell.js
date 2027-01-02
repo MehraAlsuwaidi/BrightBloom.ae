@@ -9,6 +9,7 @@ const svg = (path) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="tr
 const EXTRA = {
   approvals: svg('M9 12l2 2 4-4M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6l8-3Z'),
   transactions: svg('M4 7h16v11H4V7Zm0 4h16M7 15h3'),
+  analytics: svg('M4 20h16M6 16l4-5 4 3 5-7'),
   customers: svg('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0z'),
   production: svg('M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v11h-4z'),
   calendar: svg('M5 5h14v15H5zM5 10h14M8 3v4m8-4v4'),
@@ -22,6 +23,7 @@ const icon = (name) => EXTRA[name] || ICONS[name];
 export const SECTIONS = [
   ['Workspace', [
     ['overview', 'Overview', 'dashboard', 'orders.view'],
+    ['analytics', 'Analytics', 'analytics', 'money.view'],
     ['orders', 'Orders', 'orders', 'orders.view'],
     ['approvals', 'Approvals', 'approvals', 'orders.manage'],
     ['production', 'Production', 'production', 'orders.produce'],
@@ -29,9 +31,10 @@ export const SECTIONS = [
     ['transactions', 'Transactions', 'transactions', 'money.view'],
   ]],
   ['Catalogue', [
-    ['products', 'Products', 'products', 'content'],
+    ['recent', 'Recent Work', 'works', 'content'],
+    ['custom', 'Customized Designs', 'works', 'content'],
+    ['products', 'Pre-made Designs', 'products', 'content'],
     ['pricing', 'Packages & Pricing', 'pricing', 'settings'],
-    ['works', 'Portfolio', 'works', 'content'],
     ['faqs', 'FAQs', 'faqs', 'content'],
   ]],
   ['Management', [

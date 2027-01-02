@@ -1171,3 +1171,4 @@ label.pay-accept { display: flex; align-items: flex-start; gap: 10px; margin: 12
 .prefs { display: flex; flex-wrap: wrap; gap: 8px 18px; border: 0; padding: 0; margin: 10px 0 0; }
 .notices li[hidden] { display: none; }
 .prefs legend { font-size: 0.95rem; font-weight: 600; padding: 0; margin-bottom: 6px; }
+.notices .unread time { color: #5c1c33; }

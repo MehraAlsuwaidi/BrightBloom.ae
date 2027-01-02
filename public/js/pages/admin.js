@@ -8,6 +8,7 @@ import { showDate } from '../pricing.js';
 import { transactionsPage } from '../admin/transactions.js';
 import { pricingPage } from '../admin/pricing.js';
 import { contentPage } from '../admin/content.js';
+import { analyticsPage } from '../admin/analytics.js';
 import { boardPage, calendarPage } from '../admin/studio.js';
 import { jobPage } from '../admin/job.js';
 import { customersPage, customerPage } from '../admin/customers.js';
@@ -40,6 +41,7 @@ export async function admin(root, [tab = 'dashboard', id]) {
     else if (id && key === 'customers') await customerPage(content, id);
     else if (id) await (may('orders.view') ? orderPage : jobPage)(content, id);
     else if (key === 'customers') await customersPage(content, actions);
+    else if (key === 'analytics') await analyticsPage(content, actions);
     else if (key === 'production') await boardPage(content, actions);
     else if (key === 'calendar') await calendarPage(content, actions);
     else if (key === 'transactions') await transactionsPage(content, actions);

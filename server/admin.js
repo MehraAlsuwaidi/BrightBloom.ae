@@ -8,6 +8,7 @@ import { finance } from './finance.js';
 import { createWorkflow } from './workflow.js';
 import { OCCASIONS } from './orders.js';
 import { customerRoutes } from './customers.js';
+import { analytics } from './analytics.js';
 import { DEFAULT_PRICES, DEFAULT_PACKAGES, MAX_CHARACTERS } from '../public/js/pricing.js';
 
 // What the admin can edit in each content list.
@@ -16,7 +17,8 @@ const TYPES = ['', 'video', 'invitation', 'image'];
 const yes = (value) => (['true', '1', true, 1].includes(value) ? 1 : 0);
 const CONTENT = {
   slides: { text: { word: 24, subtitle: 200 }, required: ['word'], media: true },
-  works: { text: { title: 120, description: 200 }, required: ['title'], media: true, states: true, category: true, featured: true },
+  recent: { table: 'works', gallery: 'recent', text: { title: 120, description: 200 }, required: ['title'], media: true, states: true, category: true, featured: true },
+  custom: { table: 'works', gallery: 'custom', text: { title: 120, description: 200 }, required: ['title'], media: true, states: true, category: true, featured: true },
   products: { text: { title: 120, description: 500, needs: 200 }, required: ['title'], media: true, price: true, states: true, category: true, featured: true },
   faqs: { text: { question: 200, answer: 2000, topic: 24 }, required: ['question', 'answer'], states: true },
 };
@@ -65,6 +67,16 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     // What staff did about money is for those who may see money.
     res.json(overview({ orders: list, ledger, customers: n, money, query: req.query,
       activity: money ? activity : activity.filter((row) => !row.action.startsWith('Recorded')) }));
+  });
+
+  router.get('/analytics', needs('money.view'), async (req, res) => {
+    const [list, ledger, customers, events] = await Promise.all([
+      allOrders(),
+      db.all('SELECT order_id, amount, method, type, created_at FROM transactions ORDER BY created_at, id'),
+      db.all("SELECT id, name, email, phone, created_at FROM users WHERE role = 'customer'"),
+      db.all("SELECT order_id, type, summary, created_at FROM order_events WHERE type IN ('approve', 'release') ORDER BY id"),
+    ]);
+    res.json(analytics({ orders: list, ledger, customers, events, query: req.query }));
   });
 
   router.get('/search', needs('orders.view'), async (req, res) => {
@@ -481,18 +493,26 @@ export function adminRoutes({ db, orders, uploads, storage }) {
 
   const spec = (kind) => {
     if (!Object.hasOwn(CONTENT, kind)) throw new HttpError(404, 'Not found.');
-    return CONTENT[kind];
+    return { table: kind, ...CONTENT[kind] };
   };
+  // Both galleries live in one table; each sees only its own rows.
+  const own = (kind) => (spec(kind).gallery ? ` AND gallery = '${spec(kind).gallery}'` : '');
   const find = async (kind, id) => {
-    const item = await db.get(`SELECT * FROM ${kind} WHERE id = ?`, Number(id) || 0);
+    const item = await db.get(`SELECT * FROM ${spec(kind).table} WHERE id = ?${own(kind)}`, Number(id) || 0);
     if (!item) throw new HttpError(404, 'Item not found.');
     return item;
+  };
+  /** Removes an uploaded picture or video once nothing shows it any more. */
+  const discard = async (url) => {
+    const used = await db.get(`SELECT 1 FROM works WHERE media = ? UNION SELECT 1 FROM products WHERE media = ?
+      UNION SELECT 1 FROM slides WHERE media = ?`, url, url, url);
+    if (!used) await storage.removePublic(url);
   };
 
   router.get('/content/:kind', needs('content'), async (req, res) => {
     const { kind } = req.params;
-    const { states, price } = spec(kind);
-    let items = await db.all(`SELECT * FROM ${kind} ORDER BY sort, id`);
+    const { table, states, price } = spec(kind);
+    let items = await db.all(`SELECT * FROM ${table} WHERE 1 = 1${own(kind)} ORDER BY sort, id`);
     if (states) items = items.map((item) => ({ ...item, state: item.state || (item.active ? 'published' : 'unpublished') }));
     if (price && can(req.user, 'money.view')) {
       const sales = await db.all(`SELECT product_id, COUNT(*) AS sold,
@@ -511,7 +531,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     spec(kind);
     const ids = Array.isArray(req.body.ids) ? req.body.ids.map(Number).filter(Number.isInteger).slice(0, 500) : [];
     if (!ids.length) throw new HttpError(400, 'Nothing to reorder.');
-    await db.batch(ids.map((id, i) => [`UPDATE ${kind} SET sort = ? WHERE id = ?`, [i, id]]));
+    await db.batch(ids.map((id, i) => [`UPDATE ${spec(kind).table} SET sort = ? WHERE id = ?${own(kind)}`, [i, id]]));
     await audit(req, 'Reordered content', kind);
     res.json({ ok: true });
   });
@@ -528,7 +548,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
 
   async function save(req, res) {
     const { kind, id } = req.params;
-    const { media: wantsMedia, price: hasDelivery } = spec(kind);
+    const { table, gallery, media: wantsMedia, price: hasDelivery } = spec(kind);
     const existing = id ? await find(kind, id) : null;
     const row = readRow(kind, req.body, existing);
     if (wantsMedia && !req.body.mediaKey && !existing) throw new HttpError(400, 'Choose a 9:16 image or video.');
@@ -540,11 +560,11 @@ export function adminRoutes({ db, orders, uploads, storage }) {
       row.delivery_name = file.name;
     }
     if (existing) {
-      await db.update(kind, existing.id, row);
+      await db.update(table, existing.id, row);
       // Past orders still show a product's old picture, so keep its files.
-      if (row.media && kind !== 'products') await storage.removePublic(existing.media);
+      if (row.media && kind !== 'products') await discard(existing.media);
     } else {
-      await db.insert(kind, row);
+      await db.insert(table, { ...row, ...(gallery && { gallery }) });
     }
     await audit(req, existing ? 'Edited content' : 'Added content', `${kind}: ${row.title || row.question || existing?.title || existing?.question || existing?.word || ''}`);
     res.json({ ok: true });
@@ -560,8 +580,8 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     if (kind === 'products' && await db.get('SELECT id FROM orders WHERE product_id = ?', existing.id)) {
       throw new HttpError(409, 'This design has orders. Archive it instead.');
     }
-    await db.run(`DELETE FROM ${kind} WHERE id = ?`, existing.id);
-    if (kind !== 'products') await storage.removePublic(existing.media);
+    await db.run(`DELETE FROM ${spec(kind).table} WHERE id = ?`, existing.id);
+    if (kind !== 'products' && existing.media) await discard(existing.media);
     await audit(req, 'Deleted content', `${kind}: ${existing.title || existing.question || existing.word || ''}`);
     res.json({ ok: true });
   });

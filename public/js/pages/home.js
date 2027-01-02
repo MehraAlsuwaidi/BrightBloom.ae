@@ -164,7 +164,7 @@ export function home(root) {
 export function work(root) {
   root.innerHTML = String(html`
     <div class="designs">
-      ${gallery({ title: 'Customized Designs', text: 'Vertical 9:16 videos and images. Tap one to see it full size.', level: 1, viewAll: false })}
+      ${gallery({ title: 'Customized Designs', text: 'Vertical 9:16 videos and images. Tap one to see it full size.', level: 1, viewAll: false, from: 'customWorks' })}
       <section class="section premade" aria-labelledby="premade-title">
         <header class="how-head">
           <h2 id="premade-title"><span class="line"><span>Pre-made Designs</span></span></h2>

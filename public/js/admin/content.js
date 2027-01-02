@@ -4,7 +4,9 @@ import { t } from '../i18n.js';
 
 const FORMS = {
   slides: { one: 'slide', media: true, fields: [['word', 'Word', 'input', 24], ['subtitle', 'Line under the word (optional)', 'textarea', 200]] },
-  works: { one: 'work', media: true, states: true, category: true, featured: true, sortable: true,
+  recent: { one: 'design', media: true, states: true, category: true, featured: true, sortable: true, gallery: 'Shown in the Recent Work carousel on the home page.',
+    fields: [['title', 'Title', 'input', 120], ['description', 'Short description (optional)', 'textarea', 200]] },
+  custom: { one: 'design', media: true, states: true, category: true, featured: true, sortable: true, gallery: 'Shown under Customized Designs on the Designs page.',
     fields: [['title', 'Title', 'input', 120], ['description', 'Short description (optional)', 'textarea', 200]] },
   products: { one: 'product', media: true, price: true, states: true, category: true, featured: true, sortable: true,
     fields: [['title', 'Name', 'input', 120], ['description', 'Description', 'textarea', 500]] },
@@ -60,7 +62,7 @@ export async function contentPage(body, kind, reload) {
         ${spec.featured && html`<label class="check"><input type="checkbox" name="featured" ${item?.featured ? 'checked' : ''}> Featured, shown first</label>`}
         ${!spec.states && html`<label class="check"><input type="checkbox" name="active" ${item?.active === 0 ? '' : 'checked'}> Show on the site</label>`}
       </div>
-      ${kind === 'works' && html`<p>Only add a customer’s design with their permission.</p>`}
+      ${spec.gallery && html`<p>Only add a customer’s design with their permission.</p>`}
       <div class="actions">
         <button class="btn small">${item ? 'Save changes' : `Add ${spec.one}`}</button>
         ${item && kind === 'products' && html`<button type="button" class="btn small light" data-copy>Duplicate</button>`}
@@ -70,6 +72,8 @@ export async function contentPage(body, kind, reload) {
     </form>`;
 
   body.innerHTML = String(html`
+    ${spec.gallery && html`<p class="adm-hint">${spec.gallery}</p>`}
+    ${spec.price && html`<p class="adm-hint">Sold on the Designs page under Pre-made Designs. These are the only designs with a price.</p>`}
     <details class="glass card"><summary>Add a ${spec.one}</summary>${form(null)}</details>
     <div class="adm-filter">
       <input type="search" data-q value="${look.q}" placeholder="Search" aria-label="Search">
@@ -79,7 +83,8 @@ export async function contentPage(body, kind, reload) {
     <p data-none class="adm-panel adm-empty" hidden>Nothing to show.</p>
     <div data-items>
       ${items.map((item) => html`
-        <details class="glass card item" data-item="${item.id}">
+        <div class="adm-row" data-item="${item.id}">
+        <details class="glass card item">
           <summary>
             ${item.media && html`<span class="thumb">${media(item.media, '')}</span>`}
             <span class="adm-item">
@@ -94,12 +99,13 @@ export async function contentPage(body, kind, reload) {
                   : !item.active && html`<span class="status pending">Hidden</span>`}
               </small>
             </span>
-            ${spec.sortable && html`<span class="adm-move">
-              <button type="button" data-move="-1" aria-label="Move up">↑</button>
-              <button type="button" data-move="1" aria-label="Move down">↓</button></span>`}
           </summary>
           ${form(item)}
-        </details>`)}
+        </details>
+        ${spec.sortable && html`<div class="adm-move">
+          <button type="button" data-move="-1" aria-label="${`Move ${name(item)} up`}">↑</button>
+          <button type="button" data-move="1" aria-label="${`Move ${name(item)} down`}">↓</button></div>`}
+        </div>`)}
     </div>`);
 
   const list = body.querySelector('[data-items]');
@@ -130,7 +136,6 @@ export async function contentPage(body, kind, reload) {
   list.addEventListener('click', (event) => {
     const button = event.target.closest('[data-move]');
     if (!button) return;
-    event.preventDefault();
     const row = button.closest('[data-item]');
     // Swap with the nearest item on screen, then save the whole order.
     let other = row;
