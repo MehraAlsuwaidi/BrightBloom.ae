@@ -1147,3 +1147,6 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 @keyframes cal-down { to { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .cal, .cal.is-sheet { animation: none; } .express-slot, .express-slot.is-on { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .cal { background: #fff8f2; } }
+
+/* What has to be paid, and when. */
+.terms { margin-top: 8px; padding: 10px 14px; font-size: .84rem; line-height: 1.5; color: var(--wine); background: #f9efdc; border: 1px solid rgb(176 132 55 / .32); border-radius: 12px; }

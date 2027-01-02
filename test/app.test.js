@@ -126,16 +126,49 @@ test('an order goes from request to approval, payment and download', async () =>
   const fileId = (await customer('/api/orders')).data.orders[0].deliveries[0].id;
   assert.equal((await customer(`/api/files/${fileId}`)).status, 402, 'locked until paid');
 
-  const pay = await customer(`/api/orders/${id}/pay`, { method: 'POST' });
-  const intent = pay.data.url.split('/').pop();
-  assert.equal((await stranger(`/api/demo-pay/${intent}`, { method: 'POST' })).status, 404);
-  assert.equal((await customer(`/api/demo-pay/${intent}`, { method: 'POST' })).status, 200);
+  const mine = async () => (await customer('/api/orders')).data.orders[0];
+  const payDemo = async () => {
+    const pay = await customer(`/api/orders/${id}/pay`, { method: 'POST' });
+    const intent = pay.data.url.split('/').pop();
+    assert.equal((await stranger(`/api/demo-pay/${intent}`, { method: 'POST' })).status, 404);
+    assert.equal((await customer(`/api/demo-pay/${intent}`, { method: 'POST' })).status, 200);
+    // The same payment arriving twice is counted once.
+    await customer(`/api/demo-pay/${intent}`, { method: 'POST' });
+  };
+
+  // Half on approval confirms the order, and does not open the download.
+  assert.equal((await mine()).payment.due, 625);
+  await payDemo();
+  let order = await mine();
+  assert.deepEqual([order.payment_status, order.payment.paid, order.payment.remaining, order.payment.due], ['part', 625, 625, 0]);
+  assert.equal((await customer(`/api/files/${fileId}`)).status, 402, 'half paid is still locked');
+  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST' })).status, 409, 'the rest waits for the finished design');
+
+  await admin(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status: 'completed' } });
+  assert.equal((await mine()).payment.due, 625);
+  await payDemo();
+  order = await mine();
+  assert.deepEqual([order.payment_status, order.payment.paid, order.released], ['paid', 1250, true]);
   assert.equal((await customer(`/api/files/${fileId}`)).data, 'finished video');
 
   const notes = (await customer('/api/notifications')).data.items.map((n) => n.title).join(' | ');
   assert.match(notes, /Request BB-\d+ sent/);
   assert.match(notes, /Approved/);
   assert.match(notes, /Payment received/);
+});
+
+test('express work is paid in full on approval', async () => {
+  const customer = await phoneUser('0558889999', 'In A Hurry');
+  const admin = await phoneUser('0500000001', 'Owner');
+  const made = await customer('/api/orders', { method: 'POST', body: { plan: 'package1', characters: 2, name: 'In A Hurry',
+    phone: '0558889999', occasion: 'Birthday', brief: 'Soon', neededBy: dateAhead(20) } });
+  const { id } = made.data.order;
+  await admin(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status: 'approved' } });
+  const [order] = (await customer('/api/orders')).data.orders;
+  assert.deepEqual([order.payment.express, order.payment.due, order.total], [true, 900, 900]);
+  // Money taken outside the site is recorded the same way.
+  await admin(`/api/admin/orders/${id}/paid`, { method: 'POST' });
+  assert.equal((await customer('/api/orders')).data.orders[0].payment_status, 'paid');
 });
 
 test('a paid ready-made design is delivered straight away', async () => {

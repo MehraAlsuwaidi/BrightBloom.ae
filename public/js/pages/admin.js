@@ -32,7 +32,7 @@ export async function admin(root, [tab = 'dashboard']) {
 // ---------- Dashboard ----------
 async function dashboardTab(body) {
   const [{ orders }, { users }] = await Promise.all([api('/admin/orders'), api('/admin/users')]);
-  const sales = orders.filter((o) => o.released).reduce((sum, o) => sum + o.total, 0);
+  const sales = orders.reduce((sum, o) => sum + o.payment.paid, 0);
   const tiles = [
     ...Object.entries(state.site.statuses).map(([key, label]) => [orders.filter((o) => o.status === key).length, label, key]),
     [aed(sales), 'Paid sales'], [users.length, 'Accounts'],
@@ -61,17 +61,21 @@ async function ordersTab(body) {
       ${list.map((o) => html`
         <article class="glass card order-card" data-id="${o.id}">
           <header><h2 class="h3">${o.number}, ${o.details.title}</h2>
-            <span class="status ${o.released ? 'completed' : 'on_hold'}">${o.released ? 'Paid' : 'Not paid'}</span></header>
+            <span class="status ${o.released ? 'completed' : o.payment.paid ? 'approved' : 'on_hold'}">${o.released ? 'Paid' : o.payment.paid ? 'Part paid' : 'Not paid'}</span></header>
           <dl class="facts">
             <div><dt>Ordered</dt><dd>${when(o.created_at)}</dd></div>
             <div><dt>Customer</dt><dd>${o.name}</dd></div>
             <div><dt>Mobile</dt><dd><a href="https://wa.me/${o.phone.slice(1)}" target="_blank" rel="noopener">${o.phone}</a></dd></div>
             <div><dt>Account</dt><dd>${o.account_email || o.account_phone}</dd></div>
             <div><dt>Total</dt><dd>${aed(o.total)}</dd></div>
+            <div><dt>Received</dt><dd>${aed(o.payment.paid)}</dd></div>
+            ${!o.released && html`<div><dt>Remaining</dt><dd>${aed(o.payment.remaining)}</dd></div>`}
             ${o.details.occasion && html`<div><dt>Occasion</dt><dd>${o.details.occasion}</dd></div>`}
             ${o.details.neededBy && html`<div><dt>Needed by</dt><dd dir="ltr">${showDate(o.details.neededBy)}</dd></div>`}
             ${o.details.characters && html`<div><dt>Characters</dt><dd>${o.details.characters}</dd></div>`}
           </dl>
+          ${o.status === 'approved' && !o.payment.paid && o.kind !== 'product' && html`<p class="terms">${o.payment.express
+            ? 'Not confirmed: waiting for 100% payment (express).' : 'Not confirmed: waiting for the 50% payment.'}</p>`}
           <p class="breakdown">${o.details.lines.map((l) => `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}`).join(t(', '))}</p>
           ${o.details.colours?.length > 0 && html`
             <div role="group" aria-label="Preferred colours">${swatchRow(o.details.colours)}</div>`}
@@ -87,7 +91,7 @@ async function ordersTab(body) {
           </form>
           <div class="actions">
             <label class="btn small light file">Upload finished file<input type="file" data-deliver></label>
-            ${!o.released && html`<button class="btn small light" data-paid>Mark as paid</button>`}
+            ${!o.released && html`<button class="btn small light" data-paid="${o.payment.due || o.payment.remaining}">${`Mark ${aed(o.payment.due || o.payment.remaining)} as received`}</button>`}
           </div>
         </article>`)}`);
 
@@ -110,7 +114,7 @@ async function ordersTab(body) {
         reload();
       }));
       card.querySelector('[data-paid]')?.addEventListener('click', (event) => {
-        if (!confirm(t('Mark this order as paid? Do this only if you received the money outside Ziina.'))) return;
+        if (!confirm(t('Record this money as received? Do this only if it was paid to you outside Ziina.'))) return;
         busy(event.target, async () => { await api(`/admin/orders/${id}/paid`, { method: 'POST' }); reload(); });
       });
     });

@@ -1,4 +1,5 @@
 import { html, state, user, api, busy, toast, go, aed, when, needSignIn, refreshSite } from '../core.js';
+import { paymentTerms } from '../pricing.js';
 
 export const signOut = () => busy(null, async () => {
   await api('/auth/signout', { method: 'POST' });
@@ -25,18 +26,29 @@ export async function myOrders(root) {
     <section class="section narrow">
       <h1>My orders</h1>
       ${!orders.length && html`<div class="empty glass"><p>You have no orders yet.</p><a class="btn" href="/order">Order now</a></div>`}
-      ${orders.map((o) => html`
+      ${orders.map((o) => {
+        const pay = o.payment;
+        const [chip, tone] = o.released ? ['Paid', 'completed'] : pay.paid ? ['Part paid', 'approved'] : ['Not paid', 'on_hold'];
+        // What the customer needs to know about paying, at the stage the order has reached.
+        const terms = o.released || o.kind === 'product' ? ''
+          : !pay.paid && o.status !== 'completed' ? paymentTerms(o.total, pay.express)
+            : o.status === 'completed' ? `Pay the remaining ${aed(pay.remaining)} to download your design.`
+              : `Your order is confirmed. The remaining ${aed(pay.remaining)} is due when your design is ready.`;
+        return html`
         <article class="glass card order-card">
           <header><h2 class="h3">${o.number}, ${o.details.title}</h2><span class="status ${o.status}">${statuses[o.status]}</span></header>
           <p>${when(o.created_at)}${o.details.occasion && `, ${o.details.occasion}`}</p>
-          <p class="price-big">${aed(o.total)} <span class="status ${o.released ? 'completed' : 'on_hold'}">${o.released ? 'Paid' : 'Not paid'}</span></p>
+          <p class="price-big">${aed(o.total)} <span class="status ${tone}">${chip}</span></p>
+          ${!o.released && pay.paid > 0 && html`<p>${`Paid ${aed(pay.paid)}, remaining ${aed(pay.remaining)}`}</p>`}
+          ${terms && html`<p class="terms">${terms}</p>`}
           ${o.admin_note && html`<p class="note">${o.admin_note}</p>`}
           <div class="actions">
-            ${!o.released && ['approved', 'completed'].includes(o.status) && html`<button class="btn small" data-pay="${o.id}">Pay with Ziina</button>`}
+            ${pay.due > 0 && html`<button class="btn small" data-pay="${o.id}">${`Pay ${aed(pay.due)} with Ziina`}</button>`}
             ${o.released && o.deliveries.map((f) => html`<a class="btn small" href="/api/files/${f.id}" download>Download ${f.name}</a>`)}
             <a class="btn small light" target="_blank" rel="noopener" href="https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi, I have a question about order ${o.number}.`)}">Ask about this order</a>
           </div>
-        </article>`)}
+        </article>`;
+      })}
     </section>`);
 
   root.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => payNow(b, b.dataset.pay)));
@@ -50,7 +62,7 @@ export async function downloads(root) {
   root.innerHTML = String(html`
     <section class="section narrow">
       <h1>My downloads</h1>
-      <p class="lead">Your finished files appear here once an order is paid.</p>
+      <p class="lead">Your finished files appear here once an order is paid in full.</p>
       ${!ready.length && html`<div class="empty glass"><p>No downloads yet.</p><a class="btn" href="/orders">Go to my orders</a></div>`}
       ${ready.map((o) => html`
         <article class="glass card order-card">
@@ -129,15 +141,17 @@ export async function paymentReturn(root) {
   if (!user()) return needSignIn(location.pathname + location.search);
   const id = Number(new URLSearchParams(location.search).get('order'));
   const { order } = await api(`/orders/${id}/verify`, { method: 'POST' });
+  // Confirmed: paid in full, or the deposit is in and nothing more is due yet.
+  const ok = order.released || (order.payment.paid > 0 && !order.payment.due);
   root.innerHTML = String(html`
     <section class="section narrow result glass">
-      <h1>${order.released ? 'Payment received' : 'Payment not confirmed'}</h1>
-      <p>${order.released
-        ? `Thank you. ${order.number} is paid.`
-        : `We have not received a payment for ${order.number}. If money left your account, check again in a minute before paying again.`}</p>
+      <h1>${ok ? 'Payment received' : 'Payment not confirmed'}</h1>
+      <p>${order.released ? `Thank you. ${order.number} is paid.`
+        : ok ? `Thank you. ${order.number} is confirmed. The remaining ${aed(order.payment.remaining)} is due when your design is ready.`
+          : `We have not received a payment for ${order.number}. If money left your account, check again in a minute before paying again.`}</p>
       <div class="actions">
         <a class="btn" href="/orders">Go to my orders</a>
-        ${!order.released && html`<button class="btn light" data-again>Check again</button>`}
+        ${!ok && html`<button class="btn light" data-again>Check again</button>`}
       </div>
     </section>`);
   root.querySelector('[data-again]')?.addEventListener('click', () => dispatchEvent(new Event('bb:route')));

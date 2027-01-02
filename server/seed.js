@@ -42,7 +42,7 @@ async function fill(tx) {
 
   [
     ['How do I order?', 'Tap Order now, choose a package or build your own, add your details and submit. We review the request and notify you when it is approved.'],
-    ['When do I pay?', 'Custom orders are paid after we approve them, using the Pay button in My orders. Ready-made designs are paid when you buy them. Payments are handled by Ziina.'],
+    ['When do I pay?', 'Custom orders are paid after we approve them: 50% to confirm the order, which is non-refundable, and the rest when your design is ready. Express delivery is paid in full on approval, or the order is not confirmed. Use the Pay button in My orders. Ready-made designs are paid in full when you buy them. Payments are handled by Ziina.'],
     ['What counts as a character?', 'Each person or mascot drawn into your video. Two are included, and each extra one is added to the price.'],
     ['What size are the videos and images?', 'Vertical 9:16, which fits WhatsApp status, Instagram stories, reels and Snapchat.'],
     ['How do I receive my design?', 'When it is ready, a download button appears on your order and you get a notification.'],

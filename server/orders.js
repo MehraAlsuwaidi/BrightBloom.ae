@@ -1,6 +1,6 @@
 import { normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
-import { quote, deliveryProblem, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
+import { quote, deliveryProblem, paymentPlan, paymentTerms, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
 
 export const STATUSES = {
   pending: 'Pending approval',
@@ -16,6 +16,10 @@ export const OCCASIONS = [
 const now = () => new Date().toISOString();
 export const orderNumber = (id) => `BB-${1000 + id}`;
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
+const money = (amount) => `AED ${amount}`;
+/** Express is what the customer was charged for, not how near the date is today. */
+const planOf = (order, details = JSON.parse(order.details)) =>
+  paymentPlan(order, details.lines.some((line) => line.label === 'Express delivery'));
 
 export function createOrders(db, ziina, uploads) {
   async function notify(userId, title, body, link = '/orders') {
@@ -31,10 +35,12 @@ export function createOrders(db, ziina, uploads) {
   async function view(order) {
     const files = await db.all('SELECT id, kind, name FROM order_files WHERE order_id = ?', order.id);
     const released = order.payment_status === 'paid';
+    const details = JSON.parse(order.details);
     return {
       ...order,
       number: orderNumber(order.id),
-      details: JSON.parse(order.details),
+      details,
+      payment: planOf(order, details),
       references: files.filter((f) => f.kind === 'reference'),
       deliveries: files.filter((f) => f.kind === 'delivery'),
       released,
@@ -118,19 +124,23 @@ export function createOrders(db, ziina, uploads) {
     await db.update('orders', order.id, { status, admin_note: adminNote, updated_at: now() });
     if (status === order.status && adminNote === order.admin_note) return;
     const number = orderNumber(order.id);
+    const pay = planOf({ ...order, status });
+    const approved = !pay.due ? 'Your request is approved.'
+      : order.kind === 'product' ? `Your request is approved. You can now pay ${money(pay.due)}.`
+        : `Your request is approved. ${paymentTerms(order.total, pay.express)}`;
+    const ready = !pay.due ? 'Your design is ready.'
+      : `Your design is ready. Pay ${pay.paid ? 'the remaining ' : ''}${money(pay.due)} to download it.`;
     const messages = {
       pending: 'Your request is back in review.',
-      approved: order.payment_status === 'paid' ? 'Your request is approved.' : `Your request is approved. You can now pay AED ${order.total}.`,
+      approved,
       on_hold: 'Your request is on hold.',
-      completed: order.payment_status === 'paid' ? 'Your design is ready.' : `Your design is ready. Pay AED ${order.total} to download it.`,
+      completed: ready,
     };
     await notify(order.user_id, `${number}: ${STATUSES[status]}`, [messages[status], adminNote].filter(Boolean).join(' '));
   }
 
-  async function markPaid(orderId) {
-    // Only one caller can win this, even if the webhook and the buyer's return arrive together.
-    const won = await db.run("UPDATE orders SET payment_status = 'paid' WHERE id = ? AND payment_status != 'paid'", orderId);
-    if (!won) return;
+  /** Tells both sides about money that has just been counted, and releases what it pays for. */
+  async function received(orderId, amount) {
     const order = await db.get('SELECT * FROM orders WHERE id = ?', orderId);
     let status = order.status;
     // A ready-made design with a file attached is delivered as soon as it is paid.
@@ -143,32 +153,64 @@ export function createOrders(db, ziina, uploads) {
     }
     await db.update('orders', order.id, { status, updated_at: now() });
     const number = orderNumber(order.id);
+    const pay = planOf({ ...order, status });
+    const full = order.payment_status === 'paid';
     await notify(order.user_id, `Payment received for ${number}`,
-      status === 'completed' ? 'Your download is ready in My orders.' : `We received AED ${order.total}. Thank you.`);
-    await notifyAdmins(`${number} is paid`, `AED ${order.total} from ${order.name}.`);
+      status === 'completed' && full ? 'Your download is ready in My orders.'
+        : full ? `We received ${money(amount)}. Thank you.`
+          : status === 'completed' ? `We received ${money(amount)}. Pay the remaining ${money(pay.remaining)} to download your design.`
+            : `We received ${money(amount)}. Your order is confirmed. The remaining ${money(pay.remaining)} is due when your design is ready.`);
+    await notifyAdmins(full ? `${number} is paid` : `${number} is confirmed, part paid`, `${money(amount)} from ${order.name}.`);
   }
 
-  /** Ask Ziina about every payment attempt on an order and record a completed one. */
+  /** Counts one Ziina payment towards its order. Counting it and marking it counted happen together. */
+  async function credit(intentId) {
+    const payment = await db.get('SELECT * FROM payments WHERE intent_id = ?', intentId);
+    const amount = payment.amount / 100;
+    const [changed] = await db.batch([
+      [`UPDATE orders SET paid = MIN(total, paid + ?), payment_status = CASE WHEN paid + ? >= total THEN 'paid' ELSE 'part' END
+        WHERE id = ? AND payment_status != 'paid' AND EXISTS (SELECT 1 FROM payments WHERE intent_id = ? AND counted = 0)`,
+      [amount, amount, payment.order_id, intentId]],
+      ['UPDATE payments SET counted = 1 WHERE intent_id = ?', [intentId]],
+    ]);
+    if (changed) await received(payment.order_id, amount);
+    return Boolean(changed);
+  }
+
+  /** Money taken outside Ziina: what is due now, or else all that is left. */
+  async function markPaid(orderId) {
+    const order = await db.get('SELECT * FROM orders WHERE id = ?', orderId);
+    const pay = planOf(order);
+    const amount = pay.due || pay.remaining;
+    if (!amount) return;
+    // Only one of two presses can win, as the second no longer finds the same sum paid.
+    const won = await db.run(`UPDATE orders SET paid = ?, payment_status = ? WHERE id = ? AND paid = ? AND payment_status != 'paid'`,
+      pay.paid + amount, amount === pay.remaining ? 'paid' : 'part', order.id, order.paid);
+    if (won) await received(order.id, amount);
+  }
+
+  /** Ask Ziina about every payment attempt not yet counted, and count the completed ones. */
   async function syncPayment(orderId) {
-    for (const payment of await db.all('SELECT * FROM payments WHERE order_id = ?', orderId)) {
+    let found = false;
+    for (const payment of await db.all('SELECT * FROM payments WHERE order_id = ? AND counted = 0', orderId)) {
       const intent = await ziina.get(payment.intent_id);
       if (intent?.status === 'completed' && intent.amount === payment.amount && intent.currency_code === 'AED') {
-        await markPaid(orderId);
-        return true;
+        found = (await credit(payment.intent_id)) || found;
       }
     }
-    return false;
+    return found;
   }
 
   async function startPayment(order, origin) {
     if (order.payment_status === 'paid') throw new HttpError(409, 'This order is already paid.');
-    if (!['approved', 'completed'].includes(order.status)) {
-      throw new HttpError(409, 'You can pay once the request is approved.');
+    if (await syncPayment(order.id)) throw new HttpError(409, 'We have just received your payment. Refresh the page.');
+    const pay = planOf(order);
+    if (!pay.due) {
+      throw new HttpError(409, pay.paid ? 'The rest is due when your design is ready.' : 'You can pay once the request is approved.');
     }
-    if (await syncPayment(order.id)) throw new HttpError(409, 'This order is already paid.');
     const intent = await ziina.create({
-      amountAed: order.total,
-      message: `BrightBloom ${orderNumber(order.id)}`,
+      amountAed: pay.due,
+      message: `BrightBloom ${orderNumber(order.id)}${pay.due < order.total ? (pay.paid ? ' balance' : ' deposit') : ''}`,
       returnUrl: `${origin}/payment/return?order=${order.id}`,
     });
     await db.insert('payments', {
@@ -183,10 +225,10 @@ export function createOrders(db, ziina, uploads) {
     if (ziina.mode !== 'live') return;
     const since = new Date(Date.now() - 86_400_000).toISOString();
     const open = await db.all(`SELECT DISTINCT p.order_id FROM payments p JOIN orders o ON o.id = p.order_id
-      WHERE o.payment_status != 'paid' AND p.created_at > ? AND (? IS NULL OR o.user_id = ?)
+      WHERE o.payment_status != 'paid' AND p.counted = 0 AND p.created_at > ? AND (? IS NULL OR o.user_id = ?)
       ORDER BY p.order_id DESC LIMIT 5`, since, userId, userId);
     await Promise.all(open.map(({ order_id: id }) => syncPayment(id).catch((e) => console.error(e.message))));
   }
 
-  return { syncRecent, view, notify, createCustom, createPurchase, setStatus, markPaid, syncPayment, startPayment };
+  return { syncRecent, view, notify, createCustom, createPurchase, setStatus, markPaid, credit, syncPayment, startPayment };
 }

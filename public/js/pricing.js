@@ -22,6 +22,26 @@ export const dateAhead = (days) => new Date(Date.now() + (4 + days * 24) * 3_600
 /** YYYY-MM-DD as customers read it, DD-MM-YYYY. */
 export const showDate = (iso) => String(iso || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
 
+// ---------- Paying for a custom order ----------
+// Half on approval to confirm it, the rest before download. Express work is paid in full on approval.
+
+export const depositFor = (total, express) => (express ? total : Math.ceil(total / 2));
+const money = (amount) => `AED ${Number(amount).toLocaleString('en-US')}`;
+export const paymentTerms = (total, express) => (express
+  ? `Express delivery: 100% payment (${money(total)}) is required on approval. Your order is not confirmed until it is paid.`
+  : `50% payment (${money(depositFor(total, false))}) is due on approval to confirm your order. It is non-refundable. The remaining ${money(total - depositFor(total, false))} is due when your design is ready.`);
+
+/** Where an order stands with money: what has come in, what is left and what can be paid now. */
+export function paymentPlan(order, express) {
+  const paid = order.payment_status === 'paid' ? order.total : order.paid || 0;
+  const full = express || order.kind === 'product';
+  const deposit = full ? order.total : depositFor(order.total, false);
+  let due = 0;
+  if (order.status === 'completed') due = order.total - paid;
+  else if (order.status === 'approved') due = Math.max(0, deposit - paid);
+  return { express, full, paid, deposit, remaining: order.total - paid, due };
+}
+
 /** Why this delivery date cannot be taken, or '' if it can. */
 export function deliveryProblem(date) {
   const real = /^\d{4}-\d{2}-\d{2}$/.test(date || '') && !Number.isNaN(Date.parse(date))

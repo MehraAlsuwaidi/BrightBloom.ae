@@ -1,6 +1,6 @@
 // The order page: choose a package, personalise it, then check it over and send it.
 import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reducedMotion } from '../core.js';
-import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress, showDate } from '../pricing.js';
+import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress, showDate, paymentTerms } from '../pricing.js';
 import { dateField, dateFieldMarkup } from '../date-field.js';
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
@@ -250,6 +250,7 @@ export function order(root) {
             <p class="sr-only" aria-live="polite" data-said></p>
             <button type="button" class="orb how-cta osum-cta" data-next data-dust="cta"></button>
             ${payNote}
+            <p class="terms" data-terms></p>
           </aside>
         </div>
       </form>
@@ -265,7 +266,7 @@ export function order(root) {
   const bar = document.createElement('div');
   bar.id = 'orderbar';
   bar.innerHTML = String(html`
-    <div class="bar-sheet" id="bar-sheet" hidden><ul data-lines></ul>${payNote}</div>
+    <div class="bar-sheet" id="bar-sheet" hidden><ul data-lines></ul>${payNote}<p class="terms" data-terms></p></div>
     <div class="bar-row">
       <button type="button" class="bar-total" aria-expanded="false" aria-controls="bar-sheet">
         <small>Estimated total</small><output data-total></output><span class="bar-more">View summary</span>
@@ -396,6 +397,10 @@ export function order(root) {
     countTo($('[data-total]'), q.total, aed);
     countTo(bar.querySelector('[data-total]'), q.total, aed);
     $('[data-said]').textContent = aed(q.total);
+    for (const el of [...page.querySelectorAll('[data-terms]'), ...bar.querySelectorAll('[data-terms]')]) {
+      el.hidden = !q.total;
+      el.textContent = q.total ? paymentTerms(q.total, isExpress(d.neededBy)) : '';
+    }
     buttons();
   }
 
@@ -508,7 +513,8 @@ export function order(root) {
         <div class="review-pkg"><img src="/assets/${PACKAGES[d.plan].art}" alt="">
           ${facts([['Package', PACKAGES[d.plan].name], choice.video && ['Characters', String(choice.characters)]])}</div>
         <ul class="review-lines">${summaryRows()}</ul>
-        <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>`)}
+        <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>
+        <p class="terms">${paymentTerms(q.total, isExpress(d.neededBy))}</p>`)}
       ${part('Occasion category', 2, facts([['Occasion', d.occasion]]))}
       ${part('Contact details', 2, facts([['Full name', d.name], ['Mobile number', d.phone]]))}
       ${part('Request details', 2, html`${facts([['Delivery date', showDate(d.neededBy)], ['Names', namesOf(d).join(', ')]])}

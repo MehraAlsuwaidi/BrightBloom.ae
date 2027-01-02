@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 // Columns added after sites were already running. "CREATE TABLE IF NOT EXISTS" leaves old tables as they are.
 const ADDED = [
-  ['users', 'password_hash', 'TEXT'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
+  ['users', 'password_hash', 'TEXT'],
+  ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
 async function addColumns(client) {
   for (const [table, column, type] of ADDED) {
@@ -83,6 +84,15 @@ async function newPrices(client) {
   }
 }
 
+/** The stock answer from before deposits. An answer the owner has rewritten is left alone. */
+async function newPaymentAnswer(client) {
+  await client.execute({
+    sql: 'UPDATE faqs SET answer = ? WHERE answer = ?',
+    args: ['Custom orders are paid after we approve them: 50% to confirm the order, which is non-refundable, and the rest when your design is ready. Express delivery is paid in full on approval, or the order is not confirmed. Use the Pay button in My orders. Ready-made designs are paid in full when you buy them. Payments are handled by Ziina.',
+      'Custom orders are paid after we approve them, using the Pay button in My orders. Ready-made designs are paid when you buy them. Payments are handled by Ziina.'],
+  });
+}
+
 export const DEFAULT_SETTINGS = {
   prices: DEFAULT_PRICES,
   whatsapp: '971527719930',
@@ -114,6 +124,11 @@ export function openDb(config) {
   const db = {
     get: async (sql, ...args) => plain(await execute(sql, args))[0],
     all: async (sql, ...args) => plain(await execute(sql, args)),
+    /** Several changes that happen together or not at all. Returns the rows each one changed. */
+    async batch(statements) {
+      const results = await connect().batch(statements.map(([sql, args]) => ({ sql, args })), 'write');
+      return results.map((result) => result.rowsAffected);
+    },
     /** Returns the number of rows changed. */
     run: async (sql, ...args) => (await execute(sql, args)).rowsAffected,
     async insert(table, row) {
@@ -147,6 +162,7 @@ export function openDb(config) {
         await addColumns(connect());
         await seed(connect());
         await newPrices(connect());
+        await newPaymentAnswer(connect());
       })().catch((error) => { starting = null; throw error; });
       return starting;
     },

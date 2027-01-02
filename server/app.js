@@ -251,7 +251,7 @@ export function createApp(config) {
     const payment = await db.get(`SELECT p.order_id FROM payments p JOIN orders o ON o.id = p.order_id
       WHERE p.intent_id = ? AND o.user_id = ?`, req.params.intent, req.user.id);
     if (!payment) throw new HttpError(404, 'Payment not found.');
-    await orders.markPaid(payment.order_id);
+    await orders.credit(req.params.intent);
     res.json({ orderId: payment.order_id });
   });
 
