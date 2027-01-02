@@ -30,21 +30,26 @@ const WEEK = Array.from({ length: 7 }, (_, i) => day(addDays('1970-01-04', i)));
 /** The field's markup. `error` is the line validation writes into. */
 export const dateFieldMarkup = (value, fee, error) => html`
   <div class="date" data-date-field>
-    <label for="needed-by">Delivery date (subject to approval)</label>
+    <div class="date-labels">
+      <label for="needed-by">Delivery date</label>
+      <span id="date-approval">Subject to approval</span>
+    </div>
     <div class="date-box">
       <input id="needed-by" data-date-input readonly inputmode="none" placeholder="DD-MM-YYYY" value="${showDate(value)}" dir="ltr"
-        aria-haspopup="dialog" aria-expanded="false" aria-required="true" aria-describedby="date-rule err-neededBy">
+        aria-haspopup="dialog" aria-expanded="false" aria-required="true" aria-describedby="date-approval date-rule err-neededBy">
       <button type="button" class="date-open" data-date-open aria-label="Open calendar">${CALENDAR}</button>
     </div>
     <input type="hidden" name="neededBy" value="${value}">
     ${error}
     <div class="express-slot" data-express aria-live="polite">
       <div>
-        <p class="express-pill">${BOLT}<b>Express</b><span dir="ltr">${`+${fee} AED`}</span></p>
-        <p class="express-note">${`Your selected date qualifies for express delivery. An additional ${aed(fee)} applies, subject to approval.`}</p>
+        <div class="express">
+          ${BOLT}<b>Express delivery</b><span dir="ltr">${`+${fee} AED`}</span>
+          <p>${`Delivery within ${DELIVERY.standard} days, subject to availability.`}</p>
+        </div>
       </div>
     </div>
-    <p class="date-rule" id="date-rule">${`Choose ${DELIVERY.min} to ${DELIVERY.max} days from today. Sooner than ${DELIVERY.standard} days is express, ${aed(fee)} extra.`}</p>
+    <p class="date-rule" id="date-rule">${`Select a delivery date between ${DELIVERY.min} and ${DELIVERY.max} days from today.`}</p>
   </div>`;
 
 /** Brings the markup in `host` to life. Returns { close, focus, destroy }. */

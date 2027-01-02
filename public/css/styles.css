@@ -1094,25 +1094,30 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 @media (prefers-reduced-transparency: reduce) { .auth-card { background: #fff5f5; } }
 
 /* ---------- Delivery date and its calendar ---------- */
-.date { display: grid; gap: 6px; margin-top: 14px; max-width: 340px; }
+.date { display: grid; margin-top: 16px; max-width: 344px; }
 .brief .date { margin-inline: 0; }
-.date > label { display: block; }
+.date-labels { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; margin-bottom: 8px; }
+.date-labels label { display: block; }
+.date-labels span { font-size: .8rem; color: var(--muted); }
 .date-box { position: relative; }
-.date-box input { min-height: 50px; padding-inline-end: 54px; color: var(--wine); cursor: pointer; border-radius: 16px; background: linear-gradient(165deg, rgb(255 255 255 / .92), rgb(255 244 243 / .7)); box-shadow: 0 10px 20px -16px rgb(60 10 28 / .6), inset 0 1px 0 #fff; transition: border-color .25s, box-shadow .25s; }
+.date-box input { min-height: 48px; padding-inline-end: 56px; color: var(--wine); background: #fffaf2; border: 1px solid rgb(98 28 51 / .22); border-radius: 12px; box-shadow: 0 1px 2px rgb(60 10 28 / .05); cursor: pointer; transition: border-color .18s, box-shadow .18s; }
 [dir=rtl] .date-box input { text-align: right; }
-.date-box input:focus, .date-box input[aria-expanded=true] { outline: none; border-color: var(--wine); box-shadow: 0 0 0 4px rgb(196 92 122 / .22), 0 10px 20px -16px rgb(60 10 28 / .6); }
+.date-box input:hover { border-color: rgb(98 28 51 / .45); }
+.date-box input:focus, .date-box input[aria-expanded=true] { outline: none; border-color: var(--wine); box-shadow: 0 0 0 3px rgb(196 92 122 / .18); }
 .date-box input[aria-invalid=true] { border-color: #9b1c1c; }
-.date-open { position: absolute; inset-block: 3px; inset-inline-end: 4px; width: 44px; display: grid; place-content: center; border: 0; border-radius: 13px; background: none; color: var(--wine); cursor: pointer; }
-.date-open:hover { background: rgb(196 92 122 / .14); }
-.date-open svg { width: 22px; height: 22px; }
-.date-rule { font-size: .85rem; }
-.express-slot { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .35s var(--ease), visibility 0s .35s; }
-.express-slot > div { overflow: hidden; display: grid; gap: 6px; justify-items: start; min-height: 0; }
-.express-slot.is-on { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .35s var(--ease); }
-.express-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 2px; padding: 6px 14px; border-radius: 99px; font-size: .85rem; color: #5a3a10; border: 1px solid #d9b56d; background: linear-gradient(180deg, #fffaf0, #f4dfb4); box-shadow: 0 8px 16px -12px rgb(120 80 20 / .8), inset 0 1px 0 #fff; }
-.express-pill svg { width: 16px; height: 16px; }
-.express-note { font-size: .85rem; font-weight: 600; }
-.cal { position: fixed; z-index: 60; width: 340px; max-width: calc(100vw - 16px); display: grid; gap: 8px; padding: 14px; color: var(--wine); border-radius: 24px; border: 1px solid #fff; background: linear-gradient(165deg, rgb(255 250 241 / .92), rgb(255 240 240 / .84)); box-shadow: 0 0 0 1px rgb(190 150 90 / .35), 0 26px 50px -24px rgb(60 10 28 / .55), inset 0 1px 0 #fff; -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); animation: cal-in .26s var(--ease) both; transform-origin: top; }
+.date-open { position: absolute; inset-block: 2px; inset-inline-end: 2px; width: 44px; display: grid; place-content: center; border: 0; border-radius: 10px; background: none; color: var(--wine); cursor: pointer; transition: background .18s; }
+.date-open:hover { background: rgb(196 92 122 / .1); }
+.date-open svg { width: 20px; height: 20px; }
+.date-rule { margin-top: 8px; font-size: .8rem; color: var(--muted); }
+.express-slot { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .18s ease, opacity .18s ease, visibility 0s .18s; }
+.express-slot > div { overflow: hidden; min-height: 0; }
+.express-slot.is-on { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .18s ease, opacity .18s ease; }
+.express { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; column-gap: 8px; margin-top: 8px; padding: 12px 16px; background: #f9efdc; border: 1px solid rgb(176 132 55 / .32); border-radius: 12px; font-size: .88rem; }
+.express svg { width: 16px; height: 16px; color: #8a6420; }
+.express b { font-weight: 600; }
+.express span { font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.express p { grid-column: 2 / -1; font-size: .8rem; color: var(--muted); }
+.cal { position: fixed; z-index: 60; width: 344px; max-width: calc(100vw - 16px); display: grid; gap: 8px; padding: 16px; color: var(--wine); border-radius: 16px; border: 1px solid rgb(176 132 55 / .32); background: rgb(255 250 242 / .94); box-shadow: 0 16px 32px -20px rgb(60 10 28 / .4); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); animation: cal-in .26s var(--ease) both; transform-origin: top; }
 .cal.is-above { transform-origin: bottom; }
 .cal.is-closing { animation: cal-out .18s ease-in both; pointer-events: none; }
 @keyframes cal-in { from { opacity: 0; translate: 0 -8px; scale: .96; } }
@@ -1125,17 +1130,17 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 .cal-week, .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
 .cal-week { font-size: .72rem; font-weight: 600; color: #8a4a5c; }
 .cal-view { overflow: hidden; min-height: 274px; }
-.cal-day { position: relative; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 14px; background: none; color: var(--wine); font: inherit; font-size: .95rem; cursor: pointer; font-variant-numeric: lining-nums tabular-nums; transition: background .2s, border-color .2s; }
+.cal-day { position: relative; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--wine); font: inherit; font-size: .95rem; cursor: pointer; font-variant-numeric: lining-nums tabular-nums; transition: background .2s, border-color .2s; }
 .cal-day:hover:not(:disabled) { background: #f6d5da; }
 .cal-day:disabled { color: #b7aaae; cursor: default; }
-.cal-day.is-express::after, .cal-key i { content: ''; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, #f0d89c, #b98a36); }
+.cal-day.is-express::after, .cal-key i { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #b98a36; }
 .cal-day.is-express::after { position: absolute; bottom: 5px; left: calc(50% - 3px); }
 .cal-day.is-express:not([aria-pressed=true]) { border-color: rgb(201 160 84 / .38); }
-.cal-day[aria-pressed=true], .cal-day[aria-pressed=true]:hover { color: #fff; border-color: rgb(255 255 255 / .35); background: linear-gradient(180deg, #99304f, #621c33 60%, #4c1327); box-shadow: 0 8px 14px -8px rgb(60 10 28 / .9), inset 0 1px 0 rgb(255 255 255 / .35); }
+.cal-day[aria-pressed=true], .cal-day[aria-pressed=true]:hover { color: #fff; border-color: var(--wine); background: var(--wine); }
 .cal-day:focus-visible, .date-open:focus-visible, .cal-nav:focus-visible { outline: 3px solid var(--rose); outline-offset: 1px; }
 .cal-key { font-size: .78rem; }
 .cal-key span { display: inline-flex; align-items: center; gap: 7px; }
-.cal.is-sheet { inset-inline: 0; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 26px 26px 0 0; padding: 14px 6px calc(16px + env(safe-area-inset-bottom)); animation: cal-up .3s var(--ease) both; }
+.cal.is-sheet { inset-inline: 0; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px 16px 0 0; padding: 16px 6px calc(16px + env(safe-area-inset-bottom)); animation: cal-up .3s var(--ease) both; }
 .cal.is-sheet .cal-head, .cal.is-sheet .cal-key { padding-inline: 8px; }
 .cal.is-sheet.is-closing { animation: cal-down .18s ease-in both; }
 @keyframes cal-up { from { transform: translateY(100%); } }
