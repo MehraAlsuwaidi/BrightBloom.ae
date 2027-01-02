@@ -14,8 +14,8 @@ const express = (o) => Boolean(o.payment.express);
 const QUICK = [
   ['all', 'All orders', () => true],
   ['pending', 'Pending approval', (o) => o.approval_status === 'pending' && !closed(o)],
-  ['deposit', 'Awaiting deposit', (o) => o.paymentState === 'Awaiting deposit', true],
-  ['upfront', 'Awaiting full payment', (o) => o.paymentState === 'Awaiting full payment', true],
+  ['deposit', 'Awaiting deposit', (o) => o.status === 'approved' && !o.payment.paid && !o.payment.full, true],
+  ['upfront', 'Awaiting full payment', (o) => o.status === 'approved' && !o.payment.paid && o.payment.full, true],
   ['confirmed', 'Confirmed', (o) => o.confirmed && o.status !== 'completed'],
   ['partial', 'Partially paid', (o) => o.paymentState === 'Partially paid', true],
   ['paid', 'Fully paid', (o) => o.paymentState === 'Fully paid', true],
@@ -61,15 +61,19 @@ const readHidden = () => { try { return JSON.parse(localStorage.getItem(HIDDEN_K
 /** Spreadsheets run cells that start like formulas, so those are made into plain text. */
 const cell = (value) => `"${String(value).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`;
 
-function download(rows, columns, staff) {
-  const text = [columns.map(([, label]) => cell(label)).join(','),
-    ...rows.map((o) => columns.map((c) => cell(c[3] === undefined ? '' : c[0] === 'number' ? o.number : c[0] === 'date' ? o.created_at.slice(0, 10) : c[3](o, staff))).join(','))].join('\r\n');
+/** Save rows as a file a spreadsheet opens. The first row is the headings. */
+export function saveCsv(name, lines) {
+  // Numbers are written as they are, so a refund stays a negative number.
+  const text = lines.map((line) => line.map((v) => (typeof v === 'number' ? v : cell(v))).join(',')).join('\r\n');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([`\ufeff${text}`], { type: 'text/csv' }));
-  link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+
+const download = (rows, columns, staff) => saveCsv('orders', [columns.map(([, label]) => label),
+  ...rows.map((o) => columns.map((c) => (c[0] === 'number' ? o.number : c[0] === 'date' ? o.created_at.slice(0, 10) : c[3](o, staff))))]);
 
 export async function ordersPage(body, actions, approvals) {
   const [{ orders }, { staff: team }] = await Promise.all([api('/admin/orders'), api('/admin/staff')]);

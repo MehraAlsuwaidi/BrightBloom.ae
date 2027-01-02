@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
   order_id INTEGER, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS payment_acks (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, user_id INTEGER NOT NULL, version TEXT NOT NULL, terms TEXT NOT NULL,
+  quote_version INTEGER NOT NULL, amount INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS order_events (
   id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE, user_id INTEGER,
   type TEXT NOT NULL, summary TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', internal INTEGER NOT NULL DEFAULT 1,
@@ -62,6 +65,9 @@ const ADDED = [
   ['orders', 'approval_status', "TEXT NOT NULL DEFAULT ''"], ['orders', 'production_status', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'quote_version', 'INTEGER NOT NULL DEFAULT 1'], ['orders', 'needs_accept', 'INTEGER NOT NULL DEFAULT 0'],
   ['orders', 'assigned_to', 'INTEGER'],
+  ['orders', 'refunded', 'INTEGER NOT NULL DEFAULT 0'], ['orders', 'payment_failed', 'INTEGER NOT NULL DEFAULT 0'],
+  ['payments', 'type', "TEXT NOT NULL DEFAULT ''"], ['payments', 'state', "TEXT NOT NULL DEFAULT ''"],
+  ['transactions', 'type', "TEXT NOT NULL DEFAULT ''"], ['transactions', 'note', "TEXT NOT NULL DEFAULT ''"],
   ['users', 'password_hash', 'TEXT'], ['users', 'staff_role', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
@@ -150,6 +156,7 @@ export const DEFAULT_SETTINGS = {
   prices: DEFAULT_PRICES,
   whatsapp: '971527719930',
   instagram: 'https://www.instagram.com/brightbloom.ae/',
+  refundPolicy: '',
 };
 
 /** Turso in production; a file on this computer otherwise. Both speak SQLite. */

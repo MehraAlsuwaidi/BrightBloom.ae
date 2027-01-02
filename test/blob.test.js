@@ -83,7 +83,7 @@ test('uploads and private downloads go through Blob', async (t) => {
   assert.match(pack.media, /^https:\/\/store\.public\.blob\.vercel-storage\.com\/public\//);
 
   const bought = await call('/api/purchases', { method: 'POST', body: { productId: pack.id, name: 'A', phone: '0500000001' } });
-  const pay = await call(`/api/orders/${bought.data.order.id}/pay`, { method: 'POST' });
+  const pay = await call(`/api/orders/${bought.data.order.id}/pay`, { method: 'POST', body: { accept: true, version: '2027-01-02' } });
   await call(`/api/demo-pay/${pay.data.url.split('/').pop()}`, { method: 'POST' });
   const [order] = (await call('/api/orders')).data.orders;
   const download = await call(`/api/files/${order.deliveries[0].id}`);

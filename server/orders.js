@@ -2,7 +2,7 @@ import { normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
 import { can } from './permissions.js';
 import { paymentState, isConfirmed, summaryStatus } from '../public/js/stages.js';
-import { quote, deliveryProblem, paymentPlan, paymentTerms, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
+import { quote, deliveryProblem, paymentPlan, termsFor, TERMS_VERSION, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
 
 export const STATUSES = {
   pending: 'Pending approval',
@@ -47,7 +47,8 @@ export function createOrders(db, ziina, uploads) {
 
   async function view(order) {
     const files = await db.all('SELECT id, kind, name FROM order_files WHERE order_id = ?', order.id);
-    const released = order.payment_status === 'paid';
+    // Money given back in full takes the download with it.
+    const released = order.payment_status === 'paid' && (order.refunded || 0) < order.total;
     const details = JSON.parse(order.details);
     const payment = planOf(order, details);
     return {
@@ -173,16 +174,49 @@ export function createOrders(db, ziina, uploads) {
     const amount = payment.amount / 100;
     const [, changed] = await db.batch([
       // Money that arrived is recorded even if the order had already been settled another way.
-      [`INSERT OR IGNORE INTO transactions (order_id, amount, method, reference, created_at)
-        SELECT order_id, amount / 100, 'ziina', intent_id, ? FROM payments WHERE intent_id = ? AND counted = 0`,
+      [`INSERT OR IGNORE INTO transactions (order_id, amount, method, type, reference, created_at)
+        SELECT order_id, amount / 100, 'ziina', type, intent_id, ? FROM payments WHERE intent_id = ? AND counted = 0`,
       [now(), intentId]],
       [`UPDATE orders SET paid = MIN(total, paid + ?), payment_status = CASE WHEN paid + ? >= total THEN 'paid' ELSE 'part' END
         WHERE id = ? AND payment_status != 'paid' AND EXISTS (SELECT 1 FROM payments WHERE intent_id = ? AND counted = 0)`,
       [amount, amount, payment.order_id, intentId]],
-      ['UPDATE payments SET counted = 1 WHERE intent_id = ?', [intentId]],
+      ["UPDATE payments SET counted = 1, state = 'completed' WHERE intent_id = ?", [intentId]],
+      ['UPDATE orders SET payment_failed = 0 WHERE id = ?', [payment.order_id]],
     ]);
     if (changed) await received(payment.order_id, amount);
     return Boolean(changed);
+  }
+
+  const typeOf = (pay) => (pay.full ? 'full' : pay.paid ? 'balance' : 'deposit');
+
+  /** A payment Ziina turned down or the customer abandoned. Nothing is counted. */
+  async function failed(intentId, state) {
+    const payment = await db.get("SELECT * FROM payments WHERE intent_id = ? AND counted = 0 AND state = ''", intentId);
+    if (!payment) return;
+    await db.batch([
+      ['UPDATE payments SET state = ? WHERE intent_id = ?', [state, intentId]],
+      ['UPDATE orders SET payment_failed = ? WHERE id = ?', [state === 'failed' ? 1 : 0, payment.order_id]],
+    ]);
+    if (state === 'failed') await event(payment.order_id, null, 'payment', 'A payment failed', { amount: payment.amount / 100 }, false);
+  }
+
+  /** Records money given back. It does not send money: the refund itself is made in Ziina. */
+  async function refund(orderId, { amount, reason }, staffId) {
+    const order = await db.get('SELECT * FROM orders WHERE id = ?', orderId);
+    const sum = Number(amount);
+    const why = text(reason, 500);
+    const left = planOf(order).paid - order.refunded;
+    if (!Number.isInteger(sum) || sum < 1 || sum > left) throw new HttpError(400, `Enter an amount from 1 to ${left}.`);
+    if (!why) throw new HttpError(400, 'Give the reason for the refund.');
+    const same = 'id = ? AND refunded = ?';
+    const [, won] = await db.batch([
+      [`INSERT INTO transactions (order_id, amount, method, type, note, recorded_by, created_at)
+        SELECT id, ?, 'refund', 'refund', ?, ?, ? FROM orders WHERE ${same}`, [-sum, why, staffId, now(), order.id, order.refunded]],
+      [`UPDATE orders SET refunded = refunded + ?, updated_at = ? WHERE ${same}`, [sum, now(), order.id, order.refunded]],
+    ]);
+    if (!won) throw new HttpError(409, 'The order changed. Refresh the page.');
+    await event(order.id, staffId, 'refund', 'Recorded a refund', { amount: sum, message: why });
+    await notify(order.user_id, `Refund for ${orderNumber(order.id)}`, `A refund of ${money(sum)} has been recorded on your order.`);
   }
 
   /** Money taken outside Ziina: what is due now, or else all that is left. */
@@ -194,8 +228,8 @@ export function createOrders(db, ziina, uploads) {
     // Only one of two presses can win, as the second no longer finds the same sum paid.
     const same = "id = ? AND paid = ? AND payment_status != 'paid'";
     const [, won] = await db.batch([
-      [`INSERT INTO transactions (order_id, amount, method, recorded_by, created_at)
-        SELECT id, ?, 'manual', ?, ? FROM orders WHERE ${same}`, [amount, recordedBy, now(), order.id, order.paid]],
+      [`INSERT INTO transactions (order_id, amount, method, type, recorded_by, created_at)
+        SELECT id, ?, 'manual', ?, ?, ? FROM orders WHERE ${same}`, [amount, typeOf(pay), recordedBy, now(), order.id, order.paid]],
       [`UPDATE orders SET paid = ?, payment_status = ? WHERE ${same}`,
         [pay.paid + amount, amount === pay.remaining ? 'paid' : 'part', order.id, order.paid]],
     ]);
@@ -210,12 +244,14 @@ export function createOrders(db, ziina, uploads) {
       const intent = await ziina.get(payment.intent_id);
       if (intent?.status === 'completed' && intent.amount === payment.amount && intent.currency_code === 'AED') {
         found = (await credit(payment.intent_id)) || found;
+      } else if (intent?.status === 'failed' || intent?.status === 'canceled') {
+        await failed(payment.intent_id, intent.status === 'failed' ? 'failed' : 'cancelled');
       }
     }
     return found;
   }
 
-  async function startPayment(order, origin) {
+  async function startPayment(order, origin, userId, { accept, version } = {}) {
     if (order.payment_status === 'paid') throw new HttpError(409, 'This order is already paid.');
     if (await syncPayment(order.id)) throw new HttpError(409, 'We have just received your payment. Refresh the page.');
     if (order.needs_accept) throw new HttpError(409, 'Accept the updated quotation first.');
@@ -223,15 +259,19 @@ export function createOrders(db, ziina, uploads) {
     if (!pay.due) {
       throw new HttpError(409, pay.paid ? 'The rest is due when your design is ready.' : 'You can pay once the request is approved.');
     }
+    if (accept !== true || version !== TERMS_VERSION) throw new HttpError(400, 'Accept the payment terms to continue.');
     const intent = await ziina.create({
       amountAed: pay.due,
       message: `BrightBloom ${orderNumber(order.id)}${pay.due < order.total ? (pay.paid ? ' balance' : ' deposit') : ''}`,
       returnUrl: `${origin}/payment/return?order=${order.id}`,
     });
     await db.insert('payments', {
-      intent_id: intent.id, order_id: order.id, amount: intent.amount,
+      intent_id: intent.id, order_id: order.id, amount: intent.amount, type: typeOf(pay),
       redirect_url: intent.redirect_url, created_at: now(),
     });
+    await db.insert('payment_acks', { order_id: order.id, user_id: userId, version, terms: termsFor(order.kind, pay),
+      quote_version: order.quote_version, amount: pay.due, created_at: now() });
+    await db.run('UPDATE orders SET payment_failed = 0 WHERE id = ?', order.id);
     return intent.redirect_url;
   }
 
@@ -245,5 +285,5 @@ export function createOrders(db, ziina, uploads) {
     await Promise.all(open.map(({ order_id: id }) => syncPayment(id).catch((e) => console.error(e.message))));
   }
 
-  return { syncRecent, view, notify, notifyAdmins, event, createCustom, createPurchase, markPaid, credit, syncPayment, startPayment };
+  return { syncRecent, view, notify, notifyAdmins, event, createCustom, createPurchase, markPaid, refund, failed, credit, syncPayment, startPayment };
 }

@@ -1154,3 +1154,13 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 .terms ul { list-style: none; margin: 8px 0; }
 .terms li { display: flex; justify-content: space-between; gap: 12px; }
 .terms li b { white-space: nowrap; }
+
+/* Payment summary */
+.pay-box { margin-top: 14px; padding: 14px 16px; background: #fffaf3; border: 1px solid rgb(176 132 55 / .35); border-radius: 14px; }
+.pay-box dl div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgb(176 132 55 / .22); font-size: .9rem; }
+.pay-box dd { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pay-box dl div.is-now { font-size: 1.05rem; font-weight: 600; color: var(--wine); }
+.pay-box .btn { width: 100%; }
+label.pay-accept { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0; font-size: .84rem; line-height: 1.5; font-weight: 400; }
+.pay-accept input { width: 18px; height: 18px; flex: none; margin-top: 2px; accent-color: var(--wine); }
+.pay-policy { margin-bottom: 12px; font-size: .78rem; color: var(--muted); white-space: pre-wrap; }

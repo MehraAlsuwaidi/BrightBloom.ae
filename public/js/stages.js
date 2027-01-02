@@ -22,6 +22,8 @@ export function summaryStatus(approval, production) {
 }
 
 export function paymentState(order, payment) {
+  if (order.refunded) return order.refunded >= payment.paid ? 'Refunded' : 'Partially refunded';
+  if (order.payment_failed && payment.due) return 'Payment failed';
   if (order.payment_status === 'paid') return 'Fully paid';
   if (order.approval_status !== 'approved' || order.production_status === 'cancelled') return payment.paid ? 'Partially paid' : 'Not yet payable';
   if (!payment.paid) return payment.full ? 'Awaiting full payment' : 'Awaiting deposit';

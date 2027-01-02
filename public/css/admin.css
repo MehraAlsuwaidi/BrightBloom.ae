@@ -191,3 +191,5 @@ a.adm-kpi:hover { border-color: var(--gold); }
 #adm .adm-lines { min-width: 0; table-layout: auto; }
 #adm .adm-lines td, #adm .adm-lines th { white-space: normal; padding-inline: 0; }
 #adm .adm-lines td + td, #adm .adm-lines th + th { white-space: nowrap; padding-inline-start: 12px; }
+
+.adm-table td span[dir=ltr] { overflow-wrap: anywhere; min-width: 0; }

@@ -3,11 +3,11 @@ import { html, state, api, aed, when, go } from '../core.js';
 import { showDate } from '../pricing.js';
 import { may, pendingBadge } from './shell.js';
 
-const RANGES = [
+export const RANGES = [
   ['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'],
   ['lastMonth', 'Last month'], ['year', 'This year'], ['all', 'All time'], ['custom', 'Custom dates'],
 ];
-const METHODS = { ziina: 'Ziina', manual: 'Recorded by staff', earlier: 'Before this ledger' };
+const METHODS = { ziina: 'Ziina', manual: 'Recorded by staff', earlier: 'Before this ledger', refund: 'Refund' };
 
 const card = (label, value, href, note) => {
   const inside = html`<span>${label}</span><strong>${value}</strong>${note && html`<small>${note}</small>`}`;
@@ -29,7 +29,7 @@ function chart(series) {
   const name = (label) => (label.length === 7 ? `${label.slice(5)}-${label.slice(0, 4)}` : showDate(label));
   return html`
     <div class="adm-chart" role="img" aria-label="Money received over time" dir="ltr">
-      ${series.map((p) => html`<span title="${`${name(p.label)}: AED ${p.amount.toLocaleString('en-AE')}`}"><i style="height:${Math.round((p.amount / top) * 100)}%"></i></span>`)}
+      ${series.map((p) => html`<span title="${`${name(p.label)}: AED ${p.amount.toLocaleString('en-AE')}`}"><i style="height:${Math.max(0, Math.round((p.amount / top) * 100))}%"></i></span>`)}
     </div>
     <p class="adm-axis" dir="ltr"><span>${name(series[0].label)}</span><span>${`Highest AED ${top.toLocaleString('en-AE')}`}</span><span>${name(series.at(-1).label)}</span></p>`;
 }

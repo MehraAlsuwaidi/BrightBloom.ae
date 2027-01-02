@@ -1,6 +1,6 @@
 // The order page: choose a package, personalise it, then check it over and send it.
 import { html, state, user, api, busy, toast, go, aed, needSignIn, media, reducedMotion } from '../core.js';
-import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress, showDate, paymentTerms } from '../pricing.js';
+import { quote, luxurySaving, INCLUDED_CHARACTERS, MAX_CHARACTERS, DELIVERY, dateAhead, deliveryProblem, isExpress, showDate, paymentTerms, depositFor, TERMS, TERMS_VERSION } from '../pricing.js';
 import { dateField, dateFieldMarkup } from '../date-field.js';
 import { SPARKLE } from '../gallery.js';
 import { attachBubble } from '../bubble.js';
@@ -18,6 +18,9 @@ const saveDraft = (values) => sessionStorage.setItem(DRAFT, JSON.stringify({ ...
 /** Carry a choice made elsewhere to the order form, keeping any details already typed. */
 /** The reassurance under the total. */
 const payNote = html`<p class="osum-note"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 14.500v2"/></svg><span>No payment is required until your request is approved.</span></p>`;
+
+/** What will be due once approved, with the terms that go with it. */
+const termsNote = (total, express) => html`<b>${`Due on approval: ${aed(depositFor(total, express))}`}</b> <span>${paymentTerms(total, express)}</span>`;
 
 export const chooseService = (choice) => saveDraft({ ...choice, step: 1 });
 
@@ -399,7 +402,7 @@ export function order(root) {
     $('[data-said]').textContent = aed(q.total);
     for (const el of [...page.querySelectorAll('[data-terms]'), ...bar.querySelectorAll('[data-terms]')]) {
       el.hidden = !q.total;
-      el.textContent = q.total ? paymentTerms(q.total, isExpress(d.neededBy)) : '';
+      if (q.total) el.innerHTML = String(termsNote(q.total, isExpress(d.neededBy)));
     }
     buttons();
   }
@@ -514,7 +517,7 @@ export function order(root) {
           ${facts([['Package', PACKAGES[d.plan].name], choice.video && ['Characters', String(choice.characters)]])}</div>
         <ul class="review-lines">${summaryRows()}</ul>
         <p class="review-total"><span>Estimated total</span><b>${aed(q.total)}</b></p>
-        <p class="terms">${paymentTerms(q.total, isExpress(d.neededBy))}</p>`)}
+        <p class="terms">${termsNote(q.total, isExpress(d.neededBy))}</p>`)}
       ${part('Occasion category', 2, facts([['Occasion', d.occasion]]))}
       ${part('Contact details', 2, facts([['Full name', d.name], ['Mobile number', d.phone]]))}
       ${part('Request details', 2, html`${facts([['Delivery date', showDate(d.neededBy)], ['Names', namesOf(d).join(', ')]])}
@@ -719,7 +722,9 @@ export function buy(root, [id]) {
             <label>Mobile number<input name="phone" type="tel" required placeholder="050 123 4567" value="${me.phone || ''}"></label>
             <label class="wide">Names or date to add (optional)<textarea name="brief" rows="3" maxlength="500"></textarea></label>
           </div>
-          <button class="btn wide">Pay with Ziina</button>
+          <label class="pay-accept"><input type="checkbox" name="accept" required> <span>${TERMS.product}</span></label>
+          ${state.site.refundPolicy && html`<p class="pay-policy">${state.site.refundPolicy}</p>`}
+          <button class="btn wide">Pay in Full with Ziina</button>
         </form>
       </div>
     </section>`);
@@ -730,7 +735,7 @@ export function buy(root, [id]) {
     busy(form.querySelector('button'), async () => {
       created ||= (await api('/purchases', { method: 'POST', body: { productId: product.id, ...Object.fromEntries(new FormData(form)) } })).order;
       try {
-        const { url } = await api(`/orders/${created.id}/pay`, { method: 'POST' });
+        const { url } = await api(`/orders/${created.id}/pay`, { method: 'POST', body: { accept: true, version: TERMS_VERSION } });
         location.assign(url);
       } catch (error) {
         toast(error.message, true);

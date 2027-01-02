@@ -8,7 +8,9 @@ import { createApp } from '../server/app.js';
 import { openDb } from '../server/db.js';
 import { createClient } from '@libsql/client';
 import { pathToFileURL } from 'node:url';
-import { quote, dateAhead, deliveryProblem, DEFAULT_PRICES } from '../public/js/pricing.js';
+import { quote, dateAhead, deliveryProblem, DEFAULT_PRICES, TERMS_VERSION } from '../public/js/pricing.js';
+
+const agreed = { accept: true, version: TERMS_VERSION };
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-test-'));
 let server, base, db;
@@ -110,9 +112,9 @@ test('an order goes from request to approval, payment and download', async () =>
   const { id, total: price, status, phone, references } = made.data.order;
   assert.deepEqual([price, status, phone], [1250, 'pending', '+971501112222']);
 
-  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST' })).status, 409, 'cannot pay before approval');
+  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST', body: agreed })).status, 409, 'cannot pay before approval');
   assert.equal((await customer('/api/admin/orders')).status, 403);
-  assert.equal((await stranger(`/api/orders/${id}/pay`, { method: 'POST' })).status, 404);
+  assert.equal((await stranger(`/api/orders/${id}/pay`, { method: 'POST', body: agreed })).status, 404);
   assert.equal((await stranger(`/api/files/${references[0].id}`)).status, 404);
   assert.equal((await client()(`/api/files/${references[0].id}`)).status, 401);
 
@@ -128,7 +130,7 @@ test('an order goes from request to approval, payment and download', async () =>
 
   const mine = async () => (await customer('/api/orders')).data.orders[0];
   const payDemo = async () => {
-    const pay = await customer(`/api/orders/${id}/pay`, { method: 'POST' });
+    const pay = await customer(`/api/orders/${id}/pay`, { method: 'POST', body: agreed });
     const intent = pay.data.url.split('/').pop();
     assert.equal((await stranger(`/api/demo-pay/${intent}`, { method: 'POST' })).status, 404);
     assert.equal((await customer(`/api/demo-pay/${intent}`, { method: 'POST' })).status, 200);
@@ -142,7 +144,7 @@ test('an order goes from request to approval, payment and download', async () =>
   let order = await mine();
   assert.deepEqual([order.payment_status, order.payment.paid, order.payment.remaining, order.payment.due], ['part', 625, 625, 0]);
   assert.equal((await customer(`/api/files/${fileId}`)).status, 402, 'half paid is still locked');
-  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST' })).status, 409, 'the rest waits for the finished design');
+  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST', body: agreed })).status, 409, 'the rest waits for the finished design');
 
   await admin(`/api/admin/orders/${id}/production`, { method: 'POST', body: { stage: 'design_completed' } });
   assert.equal((await mine()).payment.due, 625);
@@ -182,7 +184,7 @@ test('a paid ready-made design is delivered straight away', async () => {
 
   const buyer = await phoneUser('0567778888', 'Buyer');
   const bought = await buyer('/api/purchases', { method: 'POST', body: { productId: product.id, name: 'Buyer', phone: '0567778888' } });
-  const pay = await buyer(`/api/orders/${bought.data.order.id}/pay`, { method: 'POST' });
+  const pay = await buyer(`/api/orders/${bought.data.order.id}/pay`, { method: 'POST', body: agreed });
   await buyer(`/api/demo-pay/${pay.data.url.split('/').pop()}`, { method: 'POST' });
   const [order] = (await buyer('/api/orders')).data.orders;
   assert.equal(order.status, 'completed');
@@ -315,7 +317,7 @@ test('approval, quotation and production only move in the allowed order', async 
   assert.equal(await act('quotation', { characters: 3, adjustments: [{ label: 'Loyalty discount', amount: -50 }] }), 200);
   let order = await mine();
   assert.deepEqual([order.total, order.needs_accept, order.payment.due], [800, 1, 0]);
-  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST' })).status, 409);
+  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST', body: agreed })).status, 409);
   assert.equal((await customer(`/api/orders/${id}/accept`, { method: 'POST', body: { version: 1 } })).status, 409, 'an old version');
   assert.equal((await customer(`/api/orders/${id}/accept`, { method: 'POST', body: { version: 2 } })).status, 200);
   assert.equal((await mine()).payment.due, 400);
@@ -342,4 +344,46 @@ test('approval, quotation and production only move in the allowed order', async 
   const seen = await detail();
   assert.ok(seen.events.some((e) => e.type === 'note') && seen.events.some((e) => e.type === 'quote'));
   assert.ok(!JSON.stringify((await customer('/api/orders')).data).includes('Only for us'));
+});
+
+test('payment needs the terms accepted; failures and refunds are recorded without counting money', async () => {
+  const admin = await phoneUser('0500000001', 'Owner');
+  const customer = await phoneUser('0586664444', 'Money');
+  const made = await customer('/api/orders', { method: 'POST', body: { plan: 'package2', characters: 2, name: 'Money',
+    phone: '0586664444', occasion: 'Birthday', brief: 'x', neededBy: dateAhead(40) } });
+  const { id } = made.data.order;
+  await admin(`/api/admin/orders/${id}/approval`, { method: 'POST', body: { action: 'approve' } });
+  const pay = (body) => customer(`/api/orders/${id}/pay`, { method: 'POST', body });
+  const mine = async () => (await customer('/api/orders')).data.orders[0];
+  assert.equal((await pay({})).status, 400);
+  assert.equal((await pay({ accept: true, version: 'old' })).status, 400);
+
+  const first = (await pay(agreed)).data.url.split('/').pop();
+  await customer(`/api/demo-pay/${first}`, { method: 'POST', body: { fail: true } });
+  let order = await mine();
+  assert.deepEqual([order.paid, order.paymentState, order.payment.due], [0, 'Payment failed', 375]);
+
+  const second = (await pay(agreed)).data.url.split('/').pop();
+  await customer(`/api/demo-pay/${second}`, { method: 'POST' });
+  await customer(`/api/demo-pay/${second}`, { method: 'POST' });
+  order = await mine();
+  assert.deepEqual([order.paid, order.paymentState, order.production_status], [375, 'Partially paid', 'queued']);
+  const acks = await db.all('SELECT version, amount, terms FROM payment_acks WHERE order_id = ?', id);
+  assert.equal(acks.length, 2);
+  assert.match(acks[0].terms, /^A non-refundable 50% upfront payment is required/);
+
+  const refund = (amount, reason = 'Goodwill') => admin(`/api/admin/orders/${id}/refund`, { method: 'POST', body: { amount, reason } });
+  assert.equal((await refund(376)).status, 400, 'no more than was received');
+  assert.equal((await refund(100, '')).status, 400);
+  assert.equal((await customer(`/api/admin/orders/${id}/refund`, { method: 'POST', body: { amount: 1, reason: 'x' } })).status, 403);
+  assert.equal((await refund(100)).status, 200);
+  order = await mine();
+  assert.deepEqual([order.refunded, order.paymentState, order.payment.due], [100, 'Partially refunded', 0]);
+
+  const { rows, totals } = (await admin('/api/admin/transactions?range=today')).data;
+  const own = rows.filter((r) => r.orderId === id).map((r) => [r.status, r.type, r.amount]).sort();
+  assert.deepEqual(own, [['Failed', 'deposit', 375], ['Refunded', 'refund', 100], ['Successful', 'deposit', 375]]);
+  assert.equal(totals.net, totals.gross - totals.refunds);
+  assert.ok(totals.refunds >= 100);
+  assert.equal((await customer('/api/admin/transactions')).status, 403);
 });

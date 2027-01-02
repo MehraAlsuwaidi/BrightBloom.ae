@@ -4,6 +4,7 @@ import { normalisePhone, hashPassword } from './auth.js';
 import { HttpError } from './http.js';
 import { can, staffRole, STAFF_ROLES } from './permissions.js';
 import { overview } from './overview.js';
+import { finance } from './finance.js';
 import { createWorkflow } from './workflow.js';
 import { DEFAULT_PRICES } from '../public/js/pricing.js';
 
@@ -104,7 +105,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
       db.all(`SELECT e.type, e.summary, e.data, e.internal, e.created_at, u.name, u.email, u.phone
         FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = ? ORDER BY e.id DESC`, order.id),
       staffList(),
-      can(req.user, 'money.view') ? db.all('SELECT amount, method, reference, created_at FROM transactions WHERE order_id = ? ORDER BY id', order.id) : [],
+      can(req.user, 'money.view') ? db.all('SELECT amount, method, type, note, reference, created_at FROM transactions WHERE order_id = ? ORDER BY id', order.id) : [],
     ]);
     const money = can(req.user, 'money.view');
     // Other open orders wanted on the same day, to judge whether the studio can take this one.
@@ -143,6 +144,22 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     for (const id of ids) await flow.assign(id, req.user.id, req.body.userId);
     await audit(req, 'Assigned orders', `${ids.length} orders`);
     res.json({ ok: true });
+  });
+
+  router.post('/orders/:id/refund', needs('money.record'), async (req, res) => {
+    const order = await findOrder(req.params.id);
+    await orders.refund(order.id, req.body, req.user.id);
+    await audit(req, 'Recorded a refund', `BB-${1000 + order.id}: AED ${Number(req.body.amount)}`, order.id);
+    res.json({ ok: true });
+  });
+
+  router.get('/transactions', needs('money.view'), async (req, res) => {
+    const [list, ledger, attempts] = await Promise.all([
+      allOrders(),
+      db.all('SELECT * FROM transactions ORDER BY created_at, id'),
+      db.all("SELECT * FROM payments WHERE counted = 0 AND state != '' ORDER BY created_at"),
+    ]);
+    res.json(finance({ orders: list, ledger, attempts, query: req.query }));
   });
 
   router.post('/orders/:id/paid', needs('money.record'), async (req, res) => {
@@ -233,6 +250,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     await db.setSetting('prices', prices);
     await db.setSetting('whatsapp', whatsapp);
     await db.setSetting('instagram', instagram);
+    if (req.body.refundPolicy !== undefined) await db.setSetting('refundPolicy', String(req.body.refundPolicy).trim().slice(0, 2000));
     await audit(req, 'Changed prices or contact settings');
     res.json({ ok: true });
   });

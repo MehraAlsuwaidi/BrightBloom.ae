@@ -1,6 +1,7 @@
 import { html, state, user, api, uploadFile, busy, toast, go, aed, when, needSignIn, refreshSite } from '../core.js';
 import { APPROVAL, PRODUCTION } from '../stages.js';
-import { paymentTerms, showDate } from '../pricing.js';
+import { showDate, paymentTerms } from '../pricing.js';
+import { payBox, bindPayBoxes } from '../pay-box.js';
 
 export const signOut = () => busy(null, async () => {
   await api('/auth/signout', { method: 'POST' });
@@ -11,13 +12,6 @@ export const signOut = () => busy(null, async () => {
 });
 
 // ---------- My orders ----------
-export async function payNow(button, id) {
-  await busy(button, async () => {
-    const { url } = await api(`/orders/${id}/pay`, { method: 'POST' });
-    location.assign(url);
-  });
-}
-
 export async function myOrders(root) {
   if (!user()) return needSignIn('/orders');
   const { orders } = await api('/orders');
@@ -30,11 +24,6 @@ export async function myOrders(root) {
       ${orders.map((o) => {
         const pay = o.payment;
         const [chip, tone] = o.released ? ['Paid', 'completed'] : pay.paid ? ['Part paid', 'approved'] : ['Not paid', 'on_hold'];
-        // What the customer needs to know about paying, at the stage the order has reached.
-        const terms = o.released || o.kind === 'product' || o.needs_accept || ['declined', 'cancelled', 'on_hold'].includes(o.status) ? ''
-          : !pay.paid && o.status !== 'completed' ? paymentTerms(o.total, pay.express)
-            : o.status === 'completed' ? `Pay the remaining ${aed(pay.remaining)} to download your design.`
-              : `Your order is confirmed. The remaining ${aed(pay.remaining)} is due when your design is ready.`;
         return html`
         <article class="glass card order-card">
           <header><h2 class="h3">${o.number}, ${o.details.title}</h2><span class="status ${o.status}">${
@@ -43,7 +32,8 @@ export async function myOrders(root) {
           ${o.confirmed && !['completed', 'cancelled', 'on_hold'].includes(o.status) && html`<p>${PRODUCTION[o.production_status]}</p>`}
           <p class="price-big">${aed(o.total)} <span class="status ${tone}">${chip}</span></p>
           ${!o.released && pay.paid > 0 && html`<p>${`Paid ${aed(pay.paid)}, remaining ${aed(pay.remaining)}`}</p>`}
-          ${terms && html`<p class="terms">${terms}</p>`}
+          ${o.refunded > 0 && html`<p>${`Refunded ${aed(o.refunded)}`}</p>`}
+          ${o.payment_failed && pay.due ? html`<p class="terms">Your last payment did not go through. You can try again.</p>` : ''}
           ${o.admin_note && html`<p class="note">${o.admin_note}</p>`}
           ${o.needs_accept && o.status !== 'cancelled' && o.status !== 'declined' ? html`
             <div class="terms">
@@ -58,8 +48,10 @@ export async function myOrders(root) {
               <label>Add photos (up to 6)<input type="file" name="photos" accept="${state.site.uploadRules.types.join(',')}" multiple></label>
               <button class="btn small">Send reply</button>
             </form>`}
+          ${o.kind !== 'product' && !pay.paid && o.status === 'pending' && html`<p class="terms">${paymentTerms(o.total, pay.express)}</p>`}
+          ${o.confirmed && o.status === 'approved' && pay.remaining > 0 && html`<p class="terms">${`Your order is confirmed. The remaining ${aed(pay.remaining)} is due when your design is ready.`}</p>`}
+          ${pay.due > 0 && payBox(o)}
           <div class="actions">
-            ${pay.due > 0 && html`<button class="btn small" data-pay="${o.id}">${`Pay ${aed(pay.due)} with Ziina`}</button>`}
             ${o.released && o.deliveries.map((f) => html`<a class="btn small" href="/api/files/${f.id}" download>Download ${f.name}</a>`)}
             <a class="btn small light" target="_blank" rel="noopener" href="https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi, I have a question about order ${o.number}.`)}">Ask about this order</a>
           </div>
@@ -67,7 +59,7 @@ export async function myOrders(root) {
       })}
     </section>`);
 
-  root.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => payNow(b, b.dataset.pay)));
+  bindPayBoxes(root);
   root.querySelectorAll('[data-accept]').forEach((b) => b.addEventListener('click', () => busy(b, async () => {
     await api(`/orders/${b.dataset.accept}/accept`, { method: 'POST', body: { version: Number(b.dataset.version) } });
     toast('Quotation accepted.');
@@ -176,7 +168,7 @@ export async function paymentReturn(root) {
   const ok = order.released || (order.payment.paid > 0 && !order.payment.due);
   root.innerHTML = String(html`
     <section class="section narrow result glass">
-      <h1>${ok ? 'Payment received' : 'Payment not confirmed'}</h1>
+      <h1>${ok ? 'Payment received' : order.payment_failed ? 'Payment did not go through' : 'Payment not confirmed'}</h1>
       <p>${order.released ? `Thank you. ${order.number} is paid.`
         : ok ? `Thank you. ${order.number} is confirmed. The remaining ${aed(order.payment.remaining)} is due when your design is ready.`
           : `We have not received a payment for ${order.number}. If money left your account, check again in a minute before paying again.`}</p>
@@ -193,10 +185,14 @@ export function demoPay(root, [intent]) {
     <section class="section narrow result glass">
       <h1>Demo checkout</h1>
       <p>Ziina is not connected, so no money moves. On your live site this step is Ziina's payment page.</p>
-      <div class="actions"><button class="btn" data-ok>Simulate successful payment</button><a class="btn light" href="/orders">Cancel</a></div>
+      <div class="actions"><button class="btn" data-ok>Simulate successful payment</button><button class="btn light" data-fail>Simulate failed payment</button><a class="btn light" href="/orders">Cancel</a></div>
     </section>`);
   root.querySelector('[data-ok]').addEventListener('click', (e) => busy(e.target, async () => {
     const { orderId } = await api(`/demo-pay/${intent}`, { method: 'POST' });
+    go(`/payment/return?order=${orderId}`);
+  }));
+  root.querySelector('[data-fail]').addEventListener('click', (e) => busy(e.target, async () => {
+    const { orderId } = await api(`/demo-pay/${intent}`, { method: 'POST', body: { fail: true } });
     go(`/payment/return?order=${orderId}`);
   }));
 }

@@ -69,6 +69,10 @@ An approved order is confirmed when the upfront payment arrives: 50%, or 100% fo
 quotation before it is paid, the customer has to accept the new version first. Ready-made designs skip approval and are
 paid in full when bought.
 
+Customers accept the payment terms before each payment, and that acceptance is recorded. If you change the wording
+in `public/js/pricing.js`, change `TERMS_VERSION` too. Refunds are sent in Ziina; record them on the order so the
+figures and the download lock stay right. Add your refund and cancellation policy under **Admin → Settings**.
+
 A download unlocks only when the order is paid. For cash or bank transfer, use **Mark AED … as received**. Staff roles are set under **Admin → Accounts & Permissions**; addresses in `ADMIN_EMAILS` are always Super Admin.
 Ready-made designs skip approval.
 

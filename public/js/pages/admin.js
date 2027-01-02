@@ -4,6 +4,7 @@ import { shell, leaveAdmin, may, find, pendingBadge } from '../admin/shell.js';
 import { overviewPage } from '../admin/overview.js';
 import { ordersPage } from '../admin/orders.js';
 import { orderPage } from '../admin/order.js';
+import { transactionsPage } from '../admin/transactions.js';
 
 const ROLES = { owner: 'Super Admin', orders: 'Order Manager', finance: 'Finance', support: 'Customer Support' };
 const roleOf = (u) => (u.role === 'admin' ? u.staff_role || 'owner' : 'customer');
@@ -26,6 +27,7 @@ export async function admin(root, [tab = 'dashboard', id]) {
   try {
     if (key === 'overview') await overviewPage(content, actions);
     else if (id) await orderPage(content, id);
+    else if (key === 'transactions') await transactionsPage(content, actions);
     else if (key === 'orders' || key === 'approvals') await ordersPage(content, actions, key === 'approvals');
     else if (key === 'users') await usersTab(content);
     else if (key === 'pricing') pricingTab(content);
@@ -217,10 +219,11 @@ function settingsTab(body) {
   const { whatsapp, instagram } = state.site;
   body.innerHTML = String(html`
     <form class="glass card">
-      <h2 class="h3">Contact</h2>
+      <h2 class="h3">Contact and policies</h2>
       <div class="fields">
         <label>WhatsApp number<input name="whatsapp" type="tel" required value="+${whatsapp}"></label>
         <label>Instagram link<input name="instagram" type="url" required value="${instagram}"></label>
+        <label class="wide">Refund and cancellation policy (shown to customers before they pay)<textarea name="refundPolicy" rows="4" maxlength="2000">${state.site.refundPolicy}</textarea></label>
       </div>
       <button class="btn small">Save settings</button>
     </form>`);

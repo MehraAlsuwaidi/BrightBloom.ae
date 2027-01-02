@@ -6,7 +6,7 @@ import { swatchRow } from '../colour-picker.js';
 import { t } from '../i18n.js';
 import { may } from './shell.js';
 
-const METHODS = { ziina: 'Ziina', manual: 'Recorded by staff', earlier: 'Before this ledger' };
+const METHODS = { ziina: 'Ziina', manual: 'Recorded by staff', earlier: 'Before this ledger', refund: 'Refund' };
 const reload = () => dispatchEvent(new Event('bb:route'));
 const facts = (rows) => html`<dl class="facts">${rows.filter(Boolean).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`;
 const panel = (title, content) => html`<section class="adm-panel"><h2>${title}</h2>${content}</section>`;
@@ -92,8 +92,22 @@ export async function orderPage(body, id) {
               <button class="btn small">Save quotation</button>
             </form></details>`}`)}
         ${money && panel('Transactions', transactions.length
-          ? html`<ul class="adm-list">${transactions.map((x) => html`<li><div><span><b>${METHODS[x.method]}</b><small dir="ltr">${x.reference || ''}</small></span><em>${aed(x.amount)}<br>${when(x.created_at)}</em></div></li>`)}</ul>`
+          ? html`<ul class="adm-list">${transactions.map((x) => html`<li><div><span><b>${METHODS[x.method]}</b><small dir="ltr">${x.reference || x.note || ''}</small></span><em><span dir="ltr">${x.amount < 0 && '− '}${aed(Math.abs(x.amount))}</span><br>${when(x.created_at)}</em></div></li>`)}</ul>`
           : html`<p class="adm-empty">No money received yet.</p>`)}
+        ${may('money.record') && pay.paid - o.refunded > 0 && panel('Refund', html`
+          ${facts([['Received', aed(pay.paid)], ['Refunded', aed(o.refunded)], ['Balance', aed(pay.remaining)]])}
+          <p class="terms">${pay.express ? 'Express payments are not automatically non-refundable. Decide under your cancellation policy.'
+            : 'The 50% upfront payment is non-refundable, subject to mandatory consumer rights.'}</p>
+          ${state.site.refundPolicy && html`<p class="pay-policy">${state.site.refundPolicy}</p>`}
+          <details class="adm-edit"><summary>Record a refund</summary>
+            <form data-refund>
+              <div class="fields">
+                <label>Amount in AED<input name="amount" type="number" min="1" max="${pay.paid - o.refunded}" step="1" required></label>
+                <label class="wide">Reason (your team only)<input name="reason" maxlength="500" required></label>
+              </div>
+              <p>Send the money back in Ziina first. This only records it; it does not move money.</p>
+              <button class="btn small light">Record refund</button>
+            </form></details>`)}
         ${panel('Internal notes', html`
           ${history.length ? html`<ul class="adm-list">${history.map(entry)}</ul>` : html`<p class="adm-empty">No notes. Only your team can see these.</p>`}
           ${manage && html`<form data-note class="adm-compose"><textarea name="text" rows="2" maxlength="1000" required aria-label="Internal note" placeholder="Note for your team"></textarea><button class="btn small light">Add note</button></form>`}`)}
@@ -160,6 +174,11 @@ export async function orderPage(body, id) {
       send(event.target.querySelector('button'), path, Object.fromEntries(new FormData(event.target)), done);
     });
   }
+  body.querySelector('[data-refund]')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!confirm(t('Record this refund? Only do this after the money has been sent back.'))) return;
+    send(event.target.querySelector('button'), 'refund', Object.fromEntries(new FormData(event.target)), 'Refund recorded.');
+  });
   const quote = body.querySelector('[data-quote]');
   quote?.addEventListener('click', (event) => {
     if (event.target.closest('[data-add]')) quote.querySelector('[data-adjustments]').insertAdjacentHTML('beforeend', String(adjustmentRow()));

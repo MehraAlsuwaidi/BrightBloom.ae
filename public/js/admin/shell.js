@@ -8,6 +8,7 @@ import { signOut } from '../pages/account.js';
 const svg = (path) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 const EXTRA = {
   approvals: svg('M9 12l2 2 4-4M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6l8-3Z'),
+  transactions: svg('M4 7h16v11H4V7Zm0 4h16M7 15h3'),
   pricing: svg('M4 11V4h7l9 9-7 7-9-9Zm4-3h.01'),
   search: svg('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4'),
   menu: svg('M4 7h16M4 12h16M4 17h16'),
@@ -20,6 +21,7 @@ export const SECTIONS = [
     ['overview', 'Overview', 'dashboard', 'orders.view'],
     ['orders', 'Orders', 'orders', 'orders.view'],
     ['approvals', 'Approvals', 'approvals', 'orders.manage'],
+    ['transactions', 'Transactions', 'transactions', 'money.view'],
   ]],
   ['Catalogue', [
     ['products', 'Products', 'products', 'content'],

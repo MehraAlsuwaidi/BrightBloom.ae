@@ -26,10 +26,17 @@ export const showDate = (iso) => String(iso || '').replace(/^(\d{4})-(\d{2})-(\d
 // Half on approval to confirm it, the rest before download. Express work is paid in full on approval.
 
 export const depositFor = (total, express) => (express ? total : Math.ceil(total / 2));
-const money = (amount) => `AED ${Number(amount).toLocaleString('en-US')}`;
-export const paymentTerms = (total, express) => (express
-  ? `Express delivery: 100% payment (${money(total)}) is required on approval. Your order is not confirmed until it is paid.`
-  : `50% payment (${money(depositFor(total, false))}) is due on approval to confirm your order. It is non-refundable. The remaining ${money(total - depositFor(total, false))} is due when your design is ready.`);
+// Change the version when any wording changes: each customer's acceptance is recorded against it.
+export const TERMS_VERSION = '2027-01-02';
+export const TERMS = {
+  standard: 'A non-refundable 50% upfront payment is required to confirm your order and begin production. The remaining 50% is payable upon completion of your design, before your final digital files become available for download.',
+  express: 'Express orders require 100% upfront payment upon approval, including the express delivery surcharge. Your order will only be confirmed once full payment has been received.',
+  balance: 'The remaining balance is payable before your final digital files become available for download.',
+  product: 'Full payment is required before your digital files can be downloaded.',
+};
+export const paymentTerms = (total, express) => (express ? TERMS.express : TERMS.standard);
+/** The wording that goes with the payment now being asked for. */
+export const termsFor = (kind, pay) => (kind === 'product' ? TERMS.product : pay.paid ? TERMS.balance : pay.express ? TERMS.express : TERMS.standard);
 
 /** Where an order stands with money: what has come in, what is left and what can be paid now. */
 export function paymentPlan(order, express) {

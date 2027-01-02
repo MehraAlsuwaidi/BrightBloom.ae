@@ -45,7 +45,7 @@ export function createWorkflow(db, orders) {
       const after = await orders.view(await get(id));
       await tell(view, APPROVAL.approved, [
         view.needs_accept ? 'Your request is approved with an updated quotation. Accept it in My orders before paying.'
-          : `Your request is approved. ${paymentTerms(after.total, after.payment.express)}`, text].filter(Boolean).join(' '));
+          : `Your request is approved. ${paymentTerms(after.total, after.payment.express)} AED ${after.payment.due} is due now.`, text].filter(Boolean).join(' '));
     } else if (action === 'revision') {
       from('pending', 'on_hold');
       need('Write what the customer needs to send or change.');

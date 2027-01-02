@@ -97,7 +97,7 @@ export function createApp(config) {
   };
 
   api.get('/site', async (req, res) => {
-    const [{ prices, whatsapp, instagram }, slides, works, products, faqs] = await Promise.all([
+    const [{ prices, whatsapp, instagram, refundPolicy }, slides, works, products, faqs] = await Promise.all([
       db.settings(),
       db.all('SELECT id, word, subtitle, media FROM slides WHERE active = 1 ORDER BY sort, id'),
       db.all('SELECT id, title, description, media FROM works WHERE active = 1 ORDER BY sort, id'),
@@ -106,7 +106,7 @@ export function createApp(config) {
     ]);
     res.json({
       user: publicUser(req.user),
-      prices, whatsapp, instagram, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
+      prices, whatsapp, instagram, refundPolicy, occasions: OCCASIONS, statuses: STATUSES, uploadRules: REFERENCE_RULES,
       googleClientId: config.googleClientId,
       demo: config.demo,
       slides, works, products, faqs,
@@ -259,7 +259,7 @@ export function createApp(config) {
 
   api.post('/orders/:id/pay', signedIn, async (req, res) => {
     const order = await ownOrder(req);
-    res.json({ url: await orders.startPayment(order, origin(req)) });
+    res.json({ url: await orders.startPayment(order, origin(req), req.user.id, req.body) });
   });
 
   api.post('/orders/:id/verify', signedIn, async (req, res) => {
@@ -273,19 +273,20 @@ export function createApp(config) {
     const payment = await db.get(`SELECT p.order_id FROM payments p JOIN orders o ON o.id = p.order_id
       WHERE p.intent_id = ? AND o.user_id = ?`, req.params.intent, req.user.id);
     if (!payment) throw new HttpError(404, 'Payment not found.');
-    await orders.credit(req.params.intent);
+    if (req.body.fail) await orders.failed(req.params.intent, 'failed');
+    else await orders.credit(req.params.intent);
     res.json({ orderId: payment.order_id });
   });
 
   api.get('/files/:id', signedIn, async (req, res) => {
-    const file = await db.get(`SELECT f.*, o.user_id, o.payment_status FROM order_files f
+    const file = await db.get(`SELECT f.*, o.user_id, o.payment_status, o.refunded, o.total FROM order_files f
       JOIN orders o ON o.id = f.order_id WHERE f.id = ?`, Number(req.params.id) || 0);
     const own = file?.user_id === req.user.id;
     if (!file || (!own && !can(req.user, 'orders.view'))) throw new HttpError(404, 'File not found.');
     // Finished files go to the buyer once paid, and to the staff who handle them.
     if (file.kind === 'delivery' && !can(req.user, 'orders.manage')) {
       if (!own) throw new HttpError(404, 'File not found.');
-      if (file.payment_status !== 'paid') throw new HttpError(402, 'Pay for this order to download the file.');
+      if (file.payment_status !== 'paid' || file.refunded >= file.total) throw new HttpError(402, 'Pay for this order to download the file.');
     }
     await storage.download(res, file.file, file.name);
   });
