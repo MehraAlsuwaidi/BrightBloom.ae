@@ -182,7 +182,7 @@ function build() {
 }
 
 /** Show the shell for one section and hand back the empty places that section fills. */
-export function shell(key) {
+export function shell(key, leaf) {
   if (!box) build();
   close();
   const [, label] = find(key);
@@ -190,8 +190,9 @@ export function shell(key) {
     if (a.dataset.key === key) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  box.querySelector('[data-crumbs]').innerHTML = String(html`<a href="/admin">Admin</a><span aria-hidden="true">/</span><span>${label}</span>`);
-  box.querySelector('[data-title]').textContent = label;
+  box.querySelector('[data-crumbs]').innerHTML = String(html`<a href="/admin">Admin</a><span aria-hidden="true">/</span>${
+    leaf ? html`<a href="${hrefOf(key)}">${label}</a><span aria-hidden="true">/</span><span>${leaf}</span>` : html`<span>${label}</span>`}`);
+  box.querySelector('[data-title]').textContent = leaf || label;
   box.querySelector('[data-actions]').innerHTML = '';
   // A fresh element each time, so a slow section cannot draw over the next one.
   const old = box.querySelector('[data-content]');
@@ -199,7 +200,7 @@ export function shell(key) {
   content.dataset.content = '';
   content.innerHTML = '<div class="adm-skeleton" role="status" aria-label="Loading"><i></i><i></i><i></i></div>';
   old.replaceWith(content);
-  document.title = `${label} — BrightBloom admin`;
+  document.title = `${leaf || label} — BrightBloom admin`;
   notices();
   return { content, actions: box.querySelector('[data-actions]') };
 }

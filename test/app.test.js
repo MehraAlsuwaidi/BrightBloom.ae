@@ -119,7 +119,7 @@ test('an order goes from request to approval, payment and download', async () =>
   const listed = await admin('/api/admin/orders');
   assert.equal(listed.data.orders[0].phone, '+971501112222');
   assert.ok(listed.data.orders[0].created_at);
-  assert.equal((await admin(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status: 'approved' } })).status, 200);
+  assert.equal((await admin(`/api/admin/orders/${id}/approval`, { method: 'POST', body: { action: 'approve' } })).status, 200);
 
   const video = await upload(admin, 'delivery', 'video/mp4', 'finished video', 'final.mp4');
   assert.equal((await admin(`/api/admin/orders/${id}/delivery`, { method: 'POST', body: { key: video } })).status, 200);
@@ -144,7 +144,7 @@ test('an order goes from request to approval, payment and download', async () =>
   assert.equal((await customer(`/api/files/${fileId}`)).status, 402, 'half paid is still locked');
   assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST' })).status, 409, 'the rest waits for the finished design');
 
-  await admin(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status: 'completed' } });
+  await admin(`/api/admin/orders/${id}/production`, { method: 'POST', body: { stage: 'design_completed' } });
   assert.equal((await mine()).payment.due, 625);
   await payDemo();
   order = await mine();
@@ -163,7 +163,7 @@ test('express work is paid in full on approval', async () => {
   const made = await customer('/api/orders', { method: 'POST', body: { plan: 'package1', characters: 2, name: 'In A Hurry',
     phone: '0558889999', occasion: 'Birthday', brief: 'Soon', neededBy: dateAhead(20) } });
   const { id } = made.data.order;
-  await admin(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status: 'approved' } });
+  await admin(`/api/admin/orders/${id}/approval`, { method: 'POST', body: { action: 'approve' } });
   const [order] = (await customer('/api/orders')).data.orders;
   assert.deepEqual([order.payment.express, order.payment.due, order.total], [true, 900, 900]);
   // Money taken outside the site is recorded the same way.
@@ -271,20 +271,75 @@ test('each staff role is held to its own work, and money is recorded once in the
   const seen = (await helper('/api/admin/orders')).data.orders[0];
   assert.deepEqual([seen.total, seen.paid, seen.payment.due, seen.details.lines[0].amount], [undefined, undefined, undefined, undefined]);
   assert.equal((await helper('/api/admin/overview')).data.money, null);
-  assert.equal(await status(`/api/admin/orders/${id}`, 'PATCH', { status: 'approved' }), 403);
+  assert.equal(await status(`/api/admin/orders/${id}/approval`, 'POST', { action: 'approve' }), 403);
   assert.equal(await status('/api/admin/users'), 403);
 
   await as('orders');
-  assert.equal(await status(`/api/admin/orders/${id}`, 'PATCH', { status: 'approved' }), 200);
+  assert.equal(await status(`/api/admin/orders/${id}/approval`, 'POST', { action: 'approve' }), 200);
   assert.equal(await status(`/api/admin/orders/${id}/paid`, 'POST'), 403);
   assert.equal(await status('/api/admin/settings', 'PUT', {}), 403);
 
   await as('finance');
   assert.equal(await status(`/api/admin/orders/${id}/paid`, 'POST'), 200);
-  assert.equal(await status(`/api/admin/orders/${id}`, 'PATCH', { status: 'completed' }), 403);
+  assert.equal(await status(`/api/admin/orders/${id}/production`, 'POST', { stage: 'design_completed' }), 403);
   const rows = await db.all('SELECT amount, method, recorded_by FROM transactions WHERE order_id = ?', id);
   assert.deepEqual(rows.map((r) => [r.amount, r.method, r.recorded_by]), [[325, 'manual', helperId]]);
 
   await as('customer');
   assert.equal(await status('/api/admin/orders'), 403);
+});
+
+test('approval, quotation and production only move in the allowed order', async () => {
+  const admin = await phoneUser('0500000001', 'Owner');
+  const customer = await phoneUser('0586662222', 'Flow');
+  const stranger = await phoneUser('0586663333', 'Other');
+  const made = await customer('/api/orders', { method: 'POST', body: { plan: 'package1', characters: 2, name: 'Flow',
+    phone: '0586662222', occasion: 'Birthday', brief: 'x', neededBy: dateAhead(40) } });
+  const { id } = made.data.order;
+  const act = async (path, body) => (await admin(`/api/admin/orders/${id}/${path}`, { method: 'POST', body })).status;
+  const mine = async () => (await customer('/api/orders')).data.orders[0];
+  const detail = async () => (await admin(`/api/admin/orders/${id}`)).data;
+
+  assert.equal(await act('production', { stage: 'in_production' }), 409, 'not approved');
+  assert.equal(await act('approval', { action: 'decline' }), 400, 'a reason is needed');
+  assert.equal(await act('approval', { action: 'revision', message: 'Send a clearer photo.' }), 200);
+  assert.equal((await mine()).approval_status, 'revision');
+  assert.equal((await stranger(`/api/orders/${id}/reply`, { method: 'POST', body: { text: 'Hi' } })).status, 404);
+  assert.equal((await customer(`/api/orders/${id}/reply`, { method: 'POST', body: { text: 'Here it is.' } })).status, 200);
+  assert.equal((await mine()).approval_status, 'pending');
+  assert.equal(await act('approval', { action: 'approve' }), 200);
+  assert.equal(await act('approval', { action: 'approve' }), 409);
+  assert.equal(await act('production', { stage: 'queued' }), 409, 'approved is not yet confirmed');
+
+  // A change to the quotation has to be accepted before it can be paid.
+  assert.equal(await act('quotation', { characters: 3, adjustments: [{ label: 'Loyalty discount', amount: -50 }] }), 200);
+  let order = await mine();
+  assert.deepEqual([order.total, order.needs_accept, order.payment.due], [800, 1, 0]);
+  assert.equal((await customer(`/api/orders/${id}/pay`, { method: 'POST' })).status, 409);
+  assert.equal((await customer(`/api/orders/${id}/accept`, { method: 'POST', body: { version: 1 } })).status, 409, 'an old version');
+  assert.equal((await customer(`/api/orders/${id}/accept`, { method: 'POST', body: { version: 2 } })).status, 200);
+  assert.equal((await mine()).payment.due, 400);
+
+  // Moving the date inside 30 days makes it express, paid in full.
+  assert.equal(await act('quotation', { neededBy: dateAhead(20) }), 200);
+  assert.equal(await act('quotation', { neededBy: dateAhead(5) }), 400);
+  order = await mine();
+  assert.deepEqual([order.total, order.payment.express, order.payment.deposit], [1050, true, 1050]);
+  await customer(`/api/orders/${id}/accept`, { method: 'POST', body: { version: 3 } });
+
+  assert.equal(await act('paid'), 200);
+  assert.equal((await mine()).production_status, 'queued', 'payment confirms the order');
+  assert.equal(await act('quotation', { characters: 2 }), 409, 'locked once paid');
+  assert.equal(await act('approval', { action: 'hold' }), 409);
+  assert.equal(await act('production', { stage: 'in_production' }), 200);
+  assert.equal(await act('production', { stage: 'delivered' }), 409, 'no finished file yet');
+  assert.equal(await act('note', { text: 'Only for us' }), 200);
+  assert.equal(await act('assign', { userId: (await detail()).customer.id }), 400, 'not a team member');
+  assert.equal(await act('production', { stage: 'cancelled' }), 400, 'a reason is needed');
+  assert.equal(await act('production', { stage: 'cancelled', message: 'Asked to stop.' }), 200);
+  order = await mine();
+  assert.deepEqual([order.status, order.payment.due, order.assigned_to], ['cancelled', 0, undefined]);
+  const seen = await detail();
+  assert.ok(seen.events.some((e) => e.type === 'note') && seen.events.some((e) => e.type === 'quote'));
+  assert.ok(!JSON.stringify((await customer('/api/orders')).data).includes('Only for us'));
 });

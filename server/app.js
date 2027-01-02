@@ -10,6 +10,7 @@ import { createStorage } from './storage.js';
 import { createUploads, REFERENCE_RULES } from './uploads.js';
 import { adminRoutes } from './admin.js';
 import { can, permissions, staffRole } from './permissions.js';
+import { createWorkflow } from './workflow.js';
 
 // Read this way, so Vercel knows to ship the file with the server.
 const PAGE = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -36,6 +37,7 @@ export function createApp(config) {
   const storage = createStorage(config);
   const uploads = createUploads(db, storage);
   const orders = createOrders(db, ziina, uploads);
+  const flow = createWorkflow(db, orders);
 
   const app = express();
   app.disable('x-powered-by');
@@ -232,7 +234,25 @@ export function createApp(config) {
   api.get('/orders', signedIn, async (req, res) => {
     await orders.syncRecent(req.user.id);
     const rows = await db.all('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', req.user.id);
-    res.json({ orders: await Promise.all(rows.map(orders.view)) });
+    const list = await Promise.all(rows.map(orders.view));
+    // Who in the studio has the order is not the customer's business.
+    res.json({ orders: list.map(({ assigned_to: _, ...order }) => order) });
+  });
+
+  // Only the person who placed an order can accept its quotation or answer for it.
+  const myOrder = async (req) => {
+    const order = await db.get('SELECT * FROM orders WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id);
+    if (!order) throw new HttpError(404, 'Order not found.');
+    return order;
+  };
+  api.post('/orders/:id/accept', signedIn, async (req, res) => {
+    await flow.accept(await myOrder(req), req.user.id, req.body.version);
+    res.json({ order: await orderById(Number(req.params.id)) });
+  });
+  api.post('/orders/:id/reply', signedIn, async (req, res) => {
+    const order = await myOrder(req);
+    await flow.reply(order, req.user.id, req.body, () => uploads.claim(req.user, req.body.references, 'reference', 6));
+    res.json({ order: await orderById(order.id) });
   });
 
   const origin = (req) => config.publicUrl || `${req.protocol}://${req.get('host')}`;

@@ -1,18 +1,17 @@
 import { html, state, user, api, busy, toast, go, aed, when, media, needSignIn, refreshSite, isVideo, uploadFile } from '../core.js';
 import { t } from '../i18n.js';
-import { swatchRow } from '../colour-picker.js';
-import { showDate } from '../pricing.js';
 import { shell, leaveAdmin, may, find, pendingBadge } from '../admin/shell.js';
 import { overviewPage } from '../admin/overview.js';
+import { ordersPage } from '../admin/orders.js';
+import { orderPage } from '../admin/order.js';
 
 const ROLES = { owner: 'Super Admin', orders: 'Order Manager', finance: 'Finance', support: 'Customer Support' };
 const roleOf = (u) => (u.role === 'admin' ? u.staff_role || 'owner' : 'customer');
 
-let orderFilter = 'pending';
 const reload = () => dispatchEvent(new Event('bb:route'));
 export { leaveAdmin };
 
-export async function admin(root, [tab = 'dashboard']) {
+export async function admin(root, [tab = 'dashboard', id]) {
   if (!user()) { leaveAdmin(); return needSignIn(`/admin${tab === 'dashboard' ? '' : `/${tab}`}`); }
   if (user().role !== 'admin') return go('/', { replace: true });
   const key = tab === 'dashboard' ? 'overview' : tab;
@@ -20,12 +19,14 @@ export async function admin(root, [tab = 'dashboard']) {
   // A page that does not exist, or that this role may not open, leads back to the first screen.
   if (!section || !may(section[3])) return go('/admin', { replace: true });
   state.roleName = ROLES[user().staffRole];
-  const { content, actions } = shell(key);
+  if (id && key !== 'orders') return go('/admin', { replace: true });
+  const { content, actions } = shell(key, id && `BB-${1000 + Number(id)}`);
   // The overview brings this figure with it.
   if (key !== 'overview') api('/admin/overview?range=today').then((data) => pendingBadge(data.counts.pending)).catch(() => {});
   try {
     if (key === 'overview') await overviewPage(content, actions);
-    else if (key === 'orders' || key === 'approvals') await ordersTab(content, key === 'approvals');
+    else if (id) await orderPage(content, id);
+    else if (key === 'orders' || key === 'approvals') await ordersPage(content, actions, key === 'approvals');
     else if (key === 'users') await usersTab(content);
     else if (key === 'pricing') pricingTab(content);
     else if (key === 'settings') settingsTab(content);
@@ -34,122 +35,6 @@ export async function admin(root, [tab = 'dashboard']) {
   } catch (error) {
     content.innerHTML = String(html`<p class="card glass" role="alert">${error.message}</p>`);
   }
-}
-
-// ---------- Orders ----------
-/** Lists reached from the overview's cards. Each needs sight of money. */
-const VIEWS = {
-  upfront: ['Awaiting upfront payment', (o) => o.status === 'approved' && o.payment.paid < o.payment.deposit],
-  progress: ['Confirmed, in progress', (o) => o.status === 'approved' && o.payment.paid >= o.payment.deposit],
-  owing: ['Outstanding balances', (o) => ['approved', 'completed'].includes(o.status) && o.payment.remaining > 0],
-};
-
-async function ordersTab(body, approvals) {
-  const { orders } = await api('/admin/orders');
-  const { statuses } = state.site;
-  const query = new URLSearchParams(location.search);
-  let q = query.get('q') || '';
-  let view = may('money.view') && Object.hasOwn(VIEWS, query.get('view') || '') ? query.get('view') : '';
-  if (approvals) orderFilter = 'pending';
-  else if (Object.hasOwn(statuses, query.get('status') || '')) orderFilter = query.get('status');
-  const money = may('money.view');
-  const matches = (o) => {
-    const needle = q.trim().toLowerCase();
-    // A search looks through every order, whatever its status.
-    if (needle) return [o.number, o.name, o.phone, o.details.title].join(' ').toLowerCase().includes(needle);
-    if (view) return VIEWS[view][1](o);
-    return o.status === orderFilter;
-  };
-  body.innerHTML = String(html`
-    <div class="status-tabs" data-tabs ${approvals ? 'hidden' : ''}></div>
-    <div class="adm-filter">
-      <input type="search" data-q value="${q}" placeholder="Order number, name or mobile" aria-label="Search orders">
-      ${view && html`<button type="button" class="btn small light" data-clear-view>${VIEWS[view][0]} ✕</button>`}
-    </div>
-    <div data-list></div>`);
-  const draw = () => {
-    const list = orders.filter(matches);
-    body.querySelector('[data-tabs]').innerHTML = String(html`
-      ${Object.entries(statuses).map(([key, label]) => html`
-        <button class="status-tab glass" data-tab="${key}" aria-pressed="${!q && !view && key === orderFilter}">
-          <strong>${orders.filter((o) => o.status === key).length}</strong><span>${label}</span></button>`)}`);
-    const box = body.querySelector('[data-list]');
-    box.innerHTML = String(html`
-      ${!list.length && html`<p class="card glass adm-empty">${approvals && !q ? 'No requests are waiting for approval.' : 'No orders to show.'}</p>`}
-      ${list.map((o) => html`
-        <article class="glass card order-card" data-id="${o.id}">
-          <header><h2 class="h3">${o.number}, ${o.details.title}</h2>
-            <span><span class="status ${o.status}">${statuses[o.status]}</span>
-            ${money && html`<span class="status ${o.released ? 'completed' : o.payment.paid ? 'approved' : 'on_hold'}">${o.released ? 'Paid' : o.payment.paid ? 'Part paid' : 'Not paid'}</span>`}</span></header>
-          <dl class="facts">
-            <div><dt>Ordered</dt><dd>${when(o.created_at)}</dd></div>
-            <div><dt>Customer</dt><dd>${o.name}</dd></div>
-            <div><dt>Mobile</dt><dd><a href="https://wa.me/${o.phone.slice(1)}" target="_blank" rel="noopener">${o.phone}</a></dd></div>
-            <div><dt>Account</dt><dd>${o.account_email || o.account_phone}</dd></div>
-            ${money && html`<div><dt>Total</dt><dd>${aed(o.total)}</dd></div>
-            <div><dt>Received</dt><dd>${aed(o.payment.paid)}</dd></div>
-            ${!o.released && html`<div><dt>Remaining</dt><dd>${aed(o.payment.remaining)}</dd></div>`}`}
-            ${o.details.occasion && html`<div><dt>Occasion</dt><dd>${o.details.occasion}</dd></div>`}
-            ${o.details.neededBy && html`<div><dt>Needed by</dt><dd dir="ltr">${showDate(o.details.neededBy)}</dd></div>`}
-            ${o.details.characters && html`<div><dt>Characters</dt><dd>${o.details.characters}</dd></div>`}
-          </dl>
-          ${money && o.status === 'approved' && !o.payment.paid && o.kind !== 'product' && html`<p class="terms">${o.payment.express
-            ? 'Not confirmed: waiting for 100% payment (express).' : 'Not confirmed: waiting for the 50% payment.'}</p>`}
-          <p class="breakdown">${o.details.lines.map((l) => (money ? `${t(l.label)}: ${l.amount ? aed(l.amount) : t('included')}` : t(l.label))).join(t(', '))}</p>
-          ${o.details.colours?.length > 0 && html`
-            <div role="group" aria-label="Preferred colours">${swatchRow(o.details.colours)}</div>`}
-          ${o.details.brief && html`<p class="note">${o.details.brief}</p>`}
-          <div class="actions">
-            ${o.references.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>Photo: ${f.name}</a>`)}
-            ${o.deliveries.map((f) => html`<a class="chip" href="/api/files/${f.id}" download>Delivered: ${f.name}</a>`)}
-          </div>
-          ${may('orders.manage') && html`<form class="manage">
-            <label>Status<select name="status">${Object.entries(statuses).map(([k, v]) => html`<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`)}</select></label>
-            <label class="grow">Message to customer<input name="note" value="${o.admin_note}" maxlength="1000"></label>
-            <button class="btn small">Update order</button>
-          </form>`}
-          <div class="actions">
-            ${may('orders.manage') && html`<label class="btn small light file">Upload finished file<input type="file" data-deliver></label>`}
-            ${may('money.record') && !o.released && html`<button class="btn small light" data-paid="${o.payment.due || o.payment.remaining}">${`Mark ${aed(o.payment.due || o.payment.remaining)} as received`}</button>`}
-          </div>
-        </article>`)}`);
-
-    box.querySelectorAll('article').forEach((card) => {
-      const { id } = card.dataset;
-      card.querySelector('form')?.addEventListener('submit', (event) => {
-        event.preventDefault();
-        busy(event.target.querySelector('button'), async () => {
-          await api(`/admin/orders/${id}`, { method: 'PATCH', body: Object.fromEntries(new FormData(event.target)) });
-          toast('Order updated. The customer was notified.');
-          reload();
-        });
-      });
-      card.querySelector('[data-deliver]')?.addEventListener('change', (event) => busy(null, async () => {
-        toast('Uploading…');
-        const key = await uploadFile(event.target.files[0], 'delivery');
-        await api(`/admin/orders/${id}/delivery`, { method: 'POST', body: { key } });
-        toast('File added to the order.');
-        reload();
-      }));
-      card.querySelector('[data-paid]')?.addEventListener('click', (event) => {
-        if (!confirm(t('Record this money as received? Do this only if it was paid to you outside Ziina.'))) return;
-        busy(event.target, async () => { await api(`/admin/orders/${id}/paid`, { method: 'POST' }); reload(); });
-      });
-    });
-  };
-  body.querySelector('[data-tabs]').addEventListener('click', (event) => {
-    const tab = event.target.closest('[data-tab]');
-    if (!tab) return;
-    orderFilter = tab.dataset.tab;
-    q = '';
-    view = '';
-    body.querySelector('[data-q]').value = '';
-    body.querySelector('[data-clear-view]')?.remove();
-    draw();
-  });
-  body.querySelector('[data-q]').addEventListener('input', (event) => { q = event.target.value; draw(); });
-  body.querySelector('[data-clear-view]')?.addEventListener('click', (event) => { view = ''; event.target.remove(); draw(); });
-  draw();
 }
 
 // ---------- Portfolio, products, FAQs ----------

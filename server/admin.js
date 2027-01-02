@@ -4,11 +4,10 @@ import { normalisePhone, hashPassword } from './auth.js';
 import { HttpError } from './http.js';
 import { can, staffRole, STAFF_ROLES } from './permissions.js';
 import { overview } from './overview.js';
+import { createWorkflow } from './workflow.js';
 import { DEFAULT_PRICES } from '../public/js/pricing.js';
 
 // What the admin can edit in each content list.
-const STATUSES = { pending: 'Pending approval', approved: 'Approved', on_hold: 'On hold', completed: 'Completed' };
-
 const CONTENT = {
   slides: { text: { word: 24, subtitle: 200 }, required: ['word'], media: true },
   works: { text: { title: 120, description: 200 }, required: ['title'], media: true },
@@ -18,6 +17,7 @@ const CONTENT = {
 
 export function adminRoutes({ db, orders, uploads, storage }) {
   const router = express.Router();
+  const flow = createWorkflow(db, orders);
   router.use((req, res, next) => {
     if (req.user.role !== 'admin') throw new HttpError(403, 'Admins only.');
     next();
@@ -32,11 +32,11 @@ export function adminRoutes({ db, orders, uploads, storage }) {
   /** Staff without sight of money get the order without any. */
   const forStaff = (user, order) => {
     if (can(user, 'money.view')) return order;
-    const { total, paid, payment, details, payment_status: _, ...rest } = order;
+    const { total, paid, payment, details, payment_status: _, paymentState: __, ...rest } = order;
     return {
       ...rest,
       payment: { express: payment.express },
-      details: { ...details, lines: details.lines.map(({ label }) => ({ label })) },
+      details: { ...details, rates: undefined, lines: details.lines.map(({ label }) => ({ label })) },
     };
   };
   const allOrders = async () => {
@@ -88,17 +88,60 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     res.json({ orders: (await allOrders()).map((order) => forStaff(req.user, order)) });
   });
 
-  const findOrder = async (id) => {
-    const order = await db.get('SELECT * FROM orders WHERE id = ?', Number(id) || 0);
-    if (!order) throw new HttpError(404, 'Order not found.');
-    return order;
-  };
+  const findOrder = flow.get;
+  const staffList = () => db.all("SELECT id, name, email, phone FROM users WHERE role = 'admin' AND blocked = 0 ORDER BY name");
 
-  router.patch('/orders/:id', needs('orders.manage'), async (req, res) => {
+  router.get('/staff', needs('orders.view'), async (req, res) => {
+    res.json({ staff: await staffList() });
+  });
+
+  router.get('/orders/:id', needs('orders.view'), async (req, res) => {
+    await orders.syncPayment(Number(req.params.id) || 0);
     const order = await findOrder(req.params.id);
-    await orders.setStatus(order, req.body.status, req.body.note);
-    if (req.body.status !== order.status) await audit(req, 'Changed order status', `BB-${1000 + order.id}: ${STATUSES[req.body.status]}`, order.id);
-    else await audit(req, 'Sent a message on an order', `BB-${1000 + order.id}`, order.id);
+    const [view, customer, events, staff, ledger] = await Promise.all([
+      orders.view(order),
+      db.get('SELECT id, name, email, phone, created_at, (SELECT COUNT(*) FROM orders o WHERE o.user_id = users.id) AS orders FROM users WHERE id = ?', order.user_id),
+      db.all(`SELECT e.type, e.summary, e.data, e.internal, e.created_at, u.name, u.email, u.phone
+        FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = ? ORDER BY e.id DESC`, order.id),
+      staffList(),
+      can(req.user, 'money.view') ? db.all('SELECT amount, method, reference, created_at FROM transactions WHERE order_id = ? ORDER BY id', order.id) : [],
+    ]);
+    const money = can(req.user, 'money.view');
+    // Other open orders wanted on the same day, to judge whether the studio can take this one.
+    const due = view.details.neededBy;
+    const sameDay = due ? (await db.all("SELECT details FROM orders WHERE id != ? AND status IN ('pending', 'approved')", order.id))
+      .filter((row) => JSON.parse(row.details).neededBy === due).length : 0;
+    res.json({
+      order: forStaff(req.user, view), customer, staff, sameDay, transactions: ledger,
+      // Without sight of money, the history keeps what happened and leaves out the sums.
+      events: events.map((e) => {
+        const data = JSON.parse(e.data);
+        return { ...e, data: money ? data : { message: data.message, version: data.version, neededBy: data.neededBy } };
+      }),
+    });
+  });
+
+  const act = (path, permission, run) => router.post(`/orders/:id/${path}`, needs(permission), async (req, res) => {
+    const order = await findOrder(req.params.id);
+    const label = await run(order.id, req);
+    if (label) await audit(req, label, `BB-${1000 + order.id}`, order.id);
+    res.json({ ok: true });
+  });
+  act('approval', 'orders.manage', async (id, req) => {
+    await flow.approval(id, req.user.id, req.body);
+    return { approve: 'Approved a request', revision: 'Asked for changes', hold: 'Put a request on hold', decline: 'Declined a request', reopen: 'Reopened a request' }[req.body.action];
+  });
+  act('quotation', 'orders.manage', async (id, req) => { await flow.quotation(id, req.user.id, req.body); return 'Updated a quotation'; });
+  act('production', 'orders.manage', async (id, req) => { await flow.production(id, req.user.id, req.body); return 'Changed a production stage'; });
+  act('note', 'orders.manage', async (id, req) => { await flow.note(id, req.user.id, req.body.text); return 'Added an internal note'; });
+  act('message', 'orders.manage', async (id, req) => { await flow.message(id, req.user.id, req.body.text); return 'Sent a message on an order'; });
+  act('assign', 'orders.manage', async (id, req) => { await flow.assign(id, req.user.id, req.body.userId); return 'Assigned an order'; });
+
+  router.post('/assign', needs('orders.manage'), async (req, res) => {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids.slice(0, 100) : [];
+    if (!ids.length) throw new HttpError(400, 'Choose at least one order.');
+    for (const id of ids) await flow.assign(id, req.user.id, req.body.userId);
+    await audit(req, 'Assigned orders', `${ids.length} orders`);
     res.json({ ok: true });
   });
 
@@ -115,6 +158,7 @@ export function adminRoutes({ db, orders, uploads, storage }) {
     if (!file) throw new HttpError(400, 'Choose a file to deliver.');
     await db.insert('order_files', { order_id: order.id, kind: 'delivery', file: file.key, name: file.name });
     await audit(req, 'Uploaded a finished file', `BB-${1000 + order.id}: ${file.name}`, order.id);
+    await orders.event(order.id, req.user.id, 'file', `Uploaded ${file.name}`);
     await orders.notify(order.user_id, `A file was added to BB-${1000 + order.id}`,
       order.payment_status === 'paid' ? 'Download it from My orders.' : 'Pay for the order to download it.');
     res.json({ ok: true });

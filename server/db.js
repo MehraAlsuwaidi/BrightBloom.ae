@@ -51,10 +51,17 @@ CREATE TABLE IF NOT EXISTS transactions (
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
   order_id INTEGER, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS order_events (
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE, user_id INTEGER,
+  type TEXT NOT NULL, summary TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', internal INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL);
 `;
 
 // Columns added after sites were already running. "CREATE TABLE IF NOT EXISTS" leaves old tables as they are.
 const ADDED = [
+  ['orders', 'approval_status', "TEXT NOT NULL DEFAULT ''"], ['orders', 'production_status', "TEXT NOT NULL DEFAULT ''"],
+  ['orders', 'quote_version', 'INTEGER NOT NULL DEFAULT 1'], ['orders', 'needs_accept', 'INTEGER NOT NULL DEFAULT 0'],
+  ['orders', 'assigned_to', 'INTEGER'],
   ['users', 'password_hash', 'TEXT'], ['users', 'staff_role', "TEXT NOT NULL DEFAULT ''"],
   ['orders', 'paid', 'INTEGER NOT NULL DEFAULT 0'], ['payments', 'counted', 'INTEGER NOT NULL DEFAULT 0'], ['works', 'description', "TEXT NOT NULL DEFAULT ''"], ['faqs', 'topic', "TEXT NOT NULL DEFAULT ''"]];
 
@@ -117,6 +124,26 @@ async function openLedger(client) {
   } finally {
     tx.close();
   }
+}
+
+/**
+ * Orders from when there was a single status are given an approval and a production state. Only
+ * rows without one are touched, so it is safe to run every time. "status" itself is not changed.
+ */
+async function splitStatuses(client) {
+  const money = "(paid > 0 OR payment_status = 'paid')";
+  await client.execute(`UPDATE orders SET
+    approval_status = CASE
+      WHEN status = 'pending' THEN 'pending'
+      WHEN status = 'on_hold' AND NOT ${money} THEN 'on_hold'
+      ELSE 'approved' END,
+    production_status = CASE
+      WHEN status = 'completed' THEN (CASE WHEN payment_status = 'paid'
+        AND EXISTS (SELECT 1 FROM order_files f WHERE f.order_id = orders.id AND f.kind = 'delivery') THEN 'completed' ELSE 'design_completed' END)
+      WHEN status = 'on_hold' AND ${money} THEN 'on_hold'
+      WHEN status = 'approved' AND ${money} THEN 'queued'
+      ELSE 'not_started' END
+    WHERE approval_status = ''`);
 }
 
 export const DEFAULT_SETTINGS = {
@@ -190,6 +217,7 @@ export function openDb(config) {
         await newPrices(connect());
         await newPaymentAnswer(connect());
         await openLedger(connect());
+        await splitStatuses(connect());
       })().catch((error) => { starting = null; throw error; });
       return starting;
     },

@@ -46,7 +46,7 @@ export function overview({ orders, ledger, customers, activity, query, money }) 
   const placed = orders.filter((o) => within(uaeDay(o.created_at)));
   const received = ledger.map((t) => ({ ...t, day: uaeDay(t.created_at) })).filter((t) => within(t.day));
 
-  const open = orders.filter((o) => o.status !== 'completed');
+  const open = orders.filter((o) => !['completed', 'declined', 'cancelled'].includes(o.status));
   const awaitingUpfront = orders.filter((o) => o.status === 'approved' && o.payment.paid < o.payment.deposit);
   const inProgress = orders.filter((o) => o.status === 'approved' && o.payment.paid >= o.payment.deposit);
   const owing = orders.filter((o) => ['approved', 'completed'].includes(o.status) && o.payment.remaining > 0);
@@ -74,7 +74,7 @@ export function overview({ orders, ledger, customers, activity, query, money }) 
 
   const attention = [
     ...overdue.map((o) => ({ ...brief(o), why: 'Delivery date has passed' })),
-    ...orders.filter((o) => o.status === 'pending').map((o) => ({ ...brief(o), why: 'Waiting for your approval' })),
+    ...orders.filter((o) => o.approval_status === 'pending' && o.status === 'pending').map((o) => ({ ...brief(o), why: 'Waiting for your approval' })),
     ...awaitingUpfront.map((o) => ({ ...brief(o), why: 'Approved, waiting for the upfront payment' })),
     ...orders.filter((o) => o.status === 'completed' && o.payment.remaining > 0).map((o) => ({ ...brief(o), why: 'Completed, waiting for the balance' })),
   ];
@@ -83,13 +83,14 @@ export function overview({ orders, ledger, customers, activity, query, money }) 
     ...span,
     counts: {
       orders: placed.length,
-      pending: orders.filter((o) => o.status === 'pending').length,
+      pending: orders.filter((o) => o.approval_status === 'pending').length,
       awaitingUpfront: awaitingUpfront.length,
       inProgress: inProgress.length,
       approved: orders.filter((o) => o.status === 'approved').length,
       onHold: orders.filter((o) => o.status === 'on_hold').length,
       completed: orders.filter((o) => o.status === 'completed').length,
       fullyPaid: orders.filter((o) => o.released).length,
+      cancelled: orders.filter((o) => o.status === 'cancelled').length,
       express: placed.filter((o) => o.payment.express).length,
       upcoming: upcoming.length,
       customers,
@@ -105,7 +106,7 @@ export function overview({ orders, ledger, customers, activity, query, money }) 
         return { amount: t.amount, method: t.method, createdAt: t.created_at, number: order?.number, name: order?.name };
       }),
     } : null,
-    statuses: Object.fromEntries(['pending', 'approved', 'on_hold', 'completed'].map((s) => [s, placed.filter((o) => o.status === s).length])),
+    statuses: Object.fromEntries(['pending', 'approved', 'on_hold', 'completed', 'declined', 'cancelled'].map((s) => [s, placed.filter((o) => o.status === s).length])),
     packages: byTitle(placed.filter((o) => o.kind !== 'product')),
     products: byTitle(placed.filter((o) => o.kind === 'product')),
     attention: attention.slice(0, 8),

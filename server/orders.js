@@ -1,6 +1,7 @@
 import { normalisePhone } from './auth.js';
 import { HttpError } from './http.js';
 import { can } from './permissions.js';
+import { paymentState, isConfirmed, summaryStatus } from '../public/js/stages.js';
 import { quote, deliveryProblem, paymentPlan, paymentTerms, PLANS, INCLUDED_CHARACTERS } from '../public/js/pricing.js';
 
 export const STATUSES = {
@@ -8,6 +9,8 @@ export const STATUSES = {
   approved: 'Approved',
   on_hold: 'On hold',
   completed: 'Completed',
+  declined: 'Declined',
+  cancelled: 'Cancelled',
 };
 
 export const OCCASIONS = [
@@ -19,18 +22,26 @@ export const orderNumber = (id) => `BB-${1000 + id}`;
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
 const money = (amount) => `AED ${amount}`;
 /** Express is what the customer was charged for, not how near the date is today. */
-const planOf = (order, details = JSON.parse(order.details)) =>
-  paymentPlan(order, details.lines.some((line) => line.label === 'Express delivery'));
+const planOf = (order, details = JSON.parse(order.details)) => {
+  const plan = paymentPlan(order, details.lines.some((line) => line.label === 'Express delivery'));
+  // A changed quotation has to be accepted before it can be paid.
+  return order.needs_accept ? { ...plan, due: 0 } : plan;
+};
 
 export function createOrders(db, ziina, uploads) {
   async function notify(userId, title, body, link = '/orders') {
     await db.insert('notifications', { user_id: userId, title, body, link, created_at: now() });
   }
 
+  async function event(orderId, userId, type, summary, data = {}, internal = true) {
+    await db.insert('order_events', { order_id: orderId, user_id: userId, type, summary, data: JSON.stringify(data),
+      internal: internal ? 1 : 0, created_at: now() });
+  }
+
   /** Order notices name sums of money, so they go to the staff who may see them. */
-  async function notifyAdmins(title, body) {
+  async function notifyAdmins(title, body, orderId) {
     for (const admin of await db.all("SELECT id, role, staff_role FROM users WHERE role = 'admin' AND blocked = 0")) {
-      if (can(admin, 'money.view')) await notify(admin.id, title, body, '/admin/orders');
+      if (can(admin, 'money.view')) await notify(admin.id, title, body, orderId ? `/admin/orders/${orderId}` : '/admin/orders');
     }
   }
 
@@ -38,11 +49,14 @@ export function createOrders(db, ziina, uploads) {
     const files = await db.all('SELECT id, kind, name FROM order_files WHERE order_id = ?', order.id);
     const released = order.payment_status === 'paid';
     const details = JSON.parse(order.details);
+    const payment = planOf(order, details);
     return {
       ...order,
       number: orderNumber(order.id),
       details,
-      payment: planOf(order, details),
+      payment,
+      paymentState: paymentState(order, payment),
+      confirmed: isConfirmed(order, payment),
       references: files.filter((f) => f.kind === 'reference'),
       deliveries: files.filter((f) => f.kind === 'delivery'),
       released,
@@ -86,17 +100,20 @@ export function createOrders(db, ziina, uploads) {
       user_id: user.id, kind: 'custom', name, phone,
       details: JSON.stringify({
         title: PLANS[selection.plan], ...selection, includedCharacters: INCLUDED_CHARACTERS,
-        occasion: body.occasion, brief, colours, lines: price.lines,
+        occasion: body.occasion, brief, colours, lines: price.lines, requestedDate: selection.neededBy,
+        rates: { extraCharacter: prices.extraCharacter, express: prices.express },
       }),
-      total: price.total, status: 'pending', created_at: now(), updated_at: now(),
+      total: price.total, status: 'pending', approval_status: 'pending', production_status: 'not_started',
+      created_at: now(), updated_at: now(),
     });
+    await event(id, user.id, 'submitted', 'Request submitted', { total: price.total }, false);
     for (const file of references) {
       await db.insert('order_files', { order_id: id, kind: 'reference', file: file.key, name: file.name });
     }
     if (!user.name) await db.update('users', user.id, { name });
     await notify(user.id, `Request ${orderNumber(id)} sent`,
       `We received your ${PLANS[selection.plan]} request for AED ${price.total}. It is waiting for approval.`);
-    await notifyAdmins(`New request ${orderNumber(id)}`, `${name} (${phone}), AED ${price.total}.`);
+    await notifyAdmins(`New request ${orderNumber(id)}`, `${name} (${phone}), AED ${price.total}.`, id);
     return id;
   }
 
@@ -112,48 +129,33 @@ export function createOrders(db, ziina, uploads) {
         title: product.title, media: product.media, brief: text(body.brief, 500),
         lines: [{ label: product.title, amount: product.price }],
       }),
-      total: product.price, status: 'approved', created_at: now(), updated_at: now(),
+      total: product.price, status: 'approved', approval_status: 'approved', production_status: 'not_started',
+      created_at: now(), updated_at: now(),
     });
+    await event(id, user.id, 'submitted', 'Ready-made design ordered', { total: product.price }, false);
     if (!user.name) await db.update('users', user.id, { name });
     await notify(user.id, `Order ${orderNumber(id)} created`, `Pay AED ${product.price} to get “${product.title}”.`);
-    await notifyAdmins(`Ready-made order ${orderNumber(id)}`, `${name} (${phone}) chose “${product.title}”.`);
+    await notifyAdmins(`Ready-made order ${orderNumber(id)}`, `${name} (${phone}) chose “${product.title}”.`, id);
     return id;
-  }
-
-  async function setStatus(order, status, note) {
-    if (!Object.hasOwn(STATUSES, status)) throw new HttpError(400, 'Unknown status.');
-    const adminNote = note === undefined ? order.admin_note : text(note, 1000);
-    await db.update('orders', order.id, { status, admin_note: adminNote, updated_at: now() });
-    if (status === order.status && adminNote === order.admin_note) return;
-    const number = orderNumber(order.id);
-    const pay = planOf({ ...order, status });
-    const approved = !pay.due ? 'Your request is approved.'
-      : order.kind === 'product' ? `Your request is approved. You can now pay ${money(pay.due)}.`
-        : `Your request is approved. ${paymentTerms(order.total, pay.express)}`;
-    const ready = !pay.due ? 'Your design is ready.'
-      : `Your design is ready. Pay ${pay.paid ? 'the remaining ' : ''}${money(pay.due)} to download it.`;
-    const messages = {
-      pending: 'Your request is back in review.',
-      approved,
-      on_hold: 'Your request is on hold.',
-      completed: ready,
-    };
-    await notify(order.user_id, `${number}: ${STATUSES[status]}`, [messages[status], adminNote].filter(Boolean).join(' '));
   }
 
   /** Tells both sides about money that has just been counted, and releases what it pays for. */
   async function received(orderId, amount) {
     const order = await db.get('SELECT * FROM orders WHERE id = ?', orderId);
-    let status = order.status;
+    let production = order.production_status;
+    // Money received confirms the order, which may then go into production.
+    if (production === 'not_started' && isConfirmed(order, planOf(order))) production = 'queued';
     // A ready-made design with a file attached is delivered as soon as it is paid.
-    if (order.kind === 'product') {
+    if (order.kind === 'product' && order.payment_status === 'paid' && production === 'queued') {
       const product = await db.get('SELECT * FROM products WHERE id = ?', order.product_id);
       if (product?.delivery_file) {
         await db.insert('order_files', { order_id: order.id, kind: 'delivery', file: product.delivery_file, name: product.delivery_name });
-        status = 'completed';
+        production = 'completed';
       }
     }
-    await db.update('orders', order.id, { status, updated_at: now() });
+    const status = summaryStatus(order.approval_status, production);
+    await db.update('orders', order.id, { status, production_status: production, updated_at: now() });
+    await event(order.id, null, 'payment', 'Payment received', { amount }, false);
     const number = orderNumber(order.id);
     const pay = planOf({ ...order, status });
     const full = order.payment_status === 'paid';
@@ -162,7 +164,7 @@ export function createOrders(db, ziina, uploads) {
         : full ? `We received ${money(amount)}. Thank you.`
           : status === 'completed' ? `We received ${money(amount)}. Pay the remaining ${money(pay.remaining)} to download your design.`
             : `We received ${money(amount)}. Your order is confirmed. The remaining ${money(pay.remaining)} is due when your design is ready.`);
-    await notifyAdmins(full ? `${number} is paid` : `${number} is confirmed, part paid`, `${money(amount)} from ${order.name}.`);
+    await notifyAdmins(full ? `${number} is paid` : `${number} is confirmed, part paid`, `${money(amount)} from ${order.name}.`, order.id);
   }
 
   /** Counts one Ziina payment towards its order. Counting it and marking it counted happen together. */
@@ -216,6 +218,7 @@ export function createOrders(db, ziina, uploads) {
   async function startPayment(order, origin) {
     if (order.payment_status === 'paid') throw new HttpError(409, 'This order is already paid.');
     if (await syncPayment(order.id)) throw new HttpError(409, 'We have just received your payment. Refresh the page.');
+    if (order.needs_accept) throw new HttpError(409, 'Accept the updated quotation first.');
     const pay = planOf(order);
     if (!pay.due) {
       throw new HttpError(409, pay.paid ? 'The rest is due when your design is ready.' : 'You can pay once the request is approved.');
@@ -242,5 +245,5 @@ export function createOrders(db, ziina, uploads) {
     await Promise.all(open.map(({ order_id: id }) => syncPayment(id).catch((e) => console.error(e.message))));
   }
 
-  return { syncRecent, view, notify, createCustom, createPurchase, setStatus, markPaid, credit, syncPayment, startPayment };
+  return { syncRecent, view, notify, notifyAdmins, event, createCustom, createPurchase, markPaid, credit, syncPayment, startPayment };
 }

@@ -1150,3 +1150,7 @@ html:not(.smooth) .osum { position: sticky; top: 92px; }
 
 /* What has to be paid, and when. */
 .terms { margin-top: 8px; padding: 10px 14px; font-size: .84rem; line-height: 1.5; color: var(--wine); background: #f9efdc; border: 1px solid rgb(176 132 55 / .32); border-radius: 12px; }
+.status.declined, .status.cancelled { background: #f4dede; color: #8a1c1c; }
+.terms ul { list-style: none; margin: 8px 0; }
+.terms li { display: flex; justify-content: space-between; gap: 12px; }
+.terms li b { white-space: nowrap; }

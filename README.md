@@ -59,7 +59,16 @@ database and files are kept in `DATA_DIR`: back it up.
 
 ## How orders work
 
-`Pending approval` → `Approved` (customer pays 50% to confirm, or 100% for express delivery) → `Completed` (customer pays the rest, then downloads), or `On hold` at any point. Ready-made designs are paid in full when bought.
+Each order has three separate states:
+
+- **Approval:** pending, revision required, on hold, approved or declined.
+- **Production:** not started through to completed, or cancelled. Work starts only once the order is confirmed.
+- **Payment:** worked out from the money received.
+
+An approved order is confirmed when the upfront payment arrives: 50%, or 100% for express delivery. If staff change a
+quotation before it is paid, the customer has to accept the new version first. Ready-made designs skip approval and are
+paid in full when bought.
+
 A download unlocks only when the order is paid. For cash or bank transfer, use **Mark AED … as received**. Staff roles are set under **Admin → Accounts & Permissions**; addresses in `ADMIN_EMAILS` are always Super Admin.
 Ready-made designs skip approval.
 

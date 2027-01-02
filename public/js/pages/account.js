@@ -1,5 +1,6 @@
-import { html, state, user, api, busy, toast, go, aed, when, needSignIn, refreshSite } from '../core.js';
-import { paymentTerms } from '../pricing.js';
+import { html, state, user, api, uploadFile, busy, toast, go, aed, when, needSignIn, refreshSite } from '../core.js';
+import { APPROVAL, PRODUCTION } from '../stages.js';
+import { paymentTerms, showDate } from '../pricing.js';
 
 export const signOut = () => busy(null, async () => {
   await api('/auth/signout', { method: 'POST' });
@@ -30,18 +31,33 @@ export async function myOrders(root) {
         const pay = o.payment;
         const [chip, tone] = o.released ? ['Paid', 'completed'] : pay.paid ? ['Part paid', 'approved'] : ['Not paid', 'on_hold'];
         // What the customer needs to know about paying, at the stage the order has reached.
-        const terms = o.released || o.kind === 'product' ? ''
+        const terms = o.released || o.kind === 'product' || o.needs_accept || ['declined', 'cancelled', 'on_hold'].includes(o.status) ? ''
           : !pay.paid && o.status !== 'completed' ? paymentTerms(o.total, pay.express)
             : o.status === 'completed' ? `Pay the remaining ${aed(pay.remaining)} to download your design.`
               : `Your order is confirmed. The remaining ${aed(pay.remaining)} is due when your design is ready.`;
         return html`
         <article class="glass card order-card">
-          <header><h2 class="h3">${o.number}, ${o.details.title}</h2><span class="status ${o.status}">${statuses[o.status]}</span></header>
+          <header><h2 class="h3">${o.number}, ${o.details.title}</h2><span class="status ${o.status}">${
+            o.approval_status === 'revision' && o.status === 'pending' ? APPROVAL.revision : statuses[o.status]}</span></header>
           <p>${when(o.created_at)}${o.details.occasion && `, ${o.details.occasion}`}</p>
+          ${o.confirmed && !['completed', 'cancelled', 'on_hold'].includes(o.status) && html`<p>${PRODUCTION[o.production_status]}</p>`}
           <p class="price-big">${aed(o.total)} <span class="status ${tone}">${chip}</span></p>
           ${!o.released && pay.paid > 0 && html`<p>${`Paid ${aed(pay.paid)}, remaining ${aed(pay.remaining)}`}</p>`}
           ${terms && html`<p class="terms">${terms}</p>`}
           ${o.admin_note && html`<p class="note">${o.admin_note}</p>`}
+          ${o.needs_accept && o.status !== 'cancelled' && o.status !== 'declined' ? html`
+            <div class="terms">
+              <p>Your quotation has changed. Check it and accept it before paying.</p>
+              <ul>${o.details.lines.map((l) => html`<li><span>${l.label}</span> <b>${l.amount ? aed(l.amount) : 'Included'}</b></li>`)}</ul>
+              ${o.details.neededBy && html`<p>Delivery date: <span dir="ltr">${showDate(o.details.neededBy)}</span></p>`}
+              <button type="button" class="btn small" data-accept="${o.id}" data-version="${o.quote_version}">Accept quotation</button>
+            </div>` : ''}
+          ${o.approval_status === 'revision' && o.status !== 'cancelled' && html`
+            <form class="stack" data-reply="${o.id}">
+              <label>Your reply<textarea name="text" rows="3" maxlength="2000" required></textarea></label>
+              <label>Add photos (up to 6)<input type="file" name="photos" accept="${state.site.uploadRules.types.join(',')}" multiple></label>
+              <button class="btn small">Send reply</button>
+            </form>`}
           <div class="actions">
             ${pay.due > 0 && html`<button class="btn small" data-pay="${o.id}">${`Pay ${aed(pay.due)} with Ziina`}</button>`}
             ${o.released && o.deliveries.map((f) => html`<a class="btn small" href="/api/files/${f.id}" download>Download ${f.name}</a>`)}
@@ -52,6 +68,21 @@ export async function myOrders(root) {
     </section>`);
 
   root.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => payNow(b, b.dataset.pay)));
+  root.querySelectorAll('[data-accept]').forEach((b) => b.addEventListener('click', () => busy(b, async () => {
+    await api(`/orders/${b.dataset.accept}/accept`, { method: 'POST', body: { version: Number(b.dataset.version) } });
+    toast('Quotation accepted.');
+    dispatchEvent(new Event('bb:route'));
+  })));
+  root.querySelectorAll('[data-reply]').forEach((form) => form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    busy(form.querySelector('button'), async () => {
+      const references = [];
+      for (const file of [...form.photos.files].slice(0, 6)) references.push(await uploadFile(file, 'reference'));
+      await api(`/orders/${form.dataset.reply}/reply`, { method: 'POST', body: { text: form.text.value, references } });
+      toast('Reply sent.');
+      dispatchEvent(new Event('bb:route'));
+    });
+  }));
 }
 
 // ---------- My downloads ----------

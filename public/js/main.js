@@ -17,7 +17,7 @@ const ROUTES = [
   [/^\/(work|shop)$/, work], [/^\/faq$/, faq], [/^\/contact$/, contactPage],
   [/^\/order$/, order], [/^\/buy\/(\d+)$/, buy], [/^\/login$/, login], [/^\/orders$/, myOrders],
   [/^\/notifications$/, notifications], [/^\/payment\/return$/, paymentReturn],
-  [/^\/demo-pay\/(\w+)$/, demoPay], [/^\/admin(?:\/(\w+))?$/, admin],
+  [/^\/demo-pay\/(\w+)$/, demoPay], [/^\/admin(?:\/(\w+))?(?:\/(\d+))?$/, admin],
 ];
 
 const header = document.getElementById('header');
